@@ -1,0 +1,12 @@
+{
+  "name": "plawrightframewwork1",
+  "version": "1.0.0",
+  "description": "PlayWright Framework Created from Scratch",
+  "license": "ISC",
+  "author": "Sugan V (Senior SDET)",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
