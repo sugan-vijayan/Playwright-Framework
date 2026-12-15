@@ -75,7 +75,7 @@ export default defineConfig({
       dependencies: ['auth-setup'],
       use: {
         browserName: 'chromium',
-        storageState: 'playwright/.auth/orangehrm-auth.json',
+        storageState: 'playwright/authastoragestate/orangehrm-auth.json',
         viewport: null,
         launchOptions: {
           args: ['--start-maximized'],

@@ -14,7 +14,7 @@ test("opens the dashboard using saved authentication state", async ({ page }) =>
 test.describe("Test with scoped authentication state", () => {
   // if you want use auth to specfic TC wrap the TC with describe block and add test.use
   // This storage state applies only to the test inside this describe block.
-  test.use({ storageState: "playwright/.auth/orangehrm-auth.json" });
+  test.use({ storageState: "playwright/authastoragestate/orangehrm-auth.json" });
 
   test("remains authenticated after reloading the dashboard", async ({ page }) => {
     await page.goto(dashboardUrl);

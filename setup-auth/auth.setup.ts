@@ -5,7 +5,10 @@ import credentialsList from "../TestData/login-credentials.json";
 
 const loginUrl =
   "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login";
-const authStateDirectory = path.resolve(__dirname, "../playwright/.auth");
+const authStateDirectory = path.resolve(
+  __dirname,
+  "../playwright/authastoragestate",
+);
 const authStatePath = path.join(authStateDirectory, "orangehrm-auth.json");
 const credentials = credentialsList.find(({ id }) => id === "TC001");
 
