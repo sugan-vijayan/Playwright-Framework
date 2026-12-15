@@ -49,7 +49,16 @@ export default defineConfig({
   /* Configure projects for major browsers */
   projects: [
   {
+      name: 'auth-setup',
+      testDir: './setup-auth',
+      testMatch: '**/auth.setup.ts',
+      use: {
+        browserName: 'chromium',
+      },
+    },
+  {
       name: 'chromium',
+      testIgnore: '**/LoginpageAuthStorage.spec.ts',
       use: {
         browserName:"chromium",
         // channel: 'chrome', // Use installed Chrome instead of bundled Chromium
@@ -57,6 +66,19 @@ export default defineConfig({
         // viewport: { width: 1280, height: 720 },
         launchOptions: {
           args: ['--start-maximized'],//, '--incognito'
+        },
+      },
+    },
+    {
+      name: 'chromium-authenticated',
+      testMatch: '**/LoginpageAuthStorage.spec.ts',
+      dependencies: ['auth-setup'],
+      use: {
+        browserName: 'chromium',
+        storageState: 'playwright/.auth/orangehrm-auth.json',
+        viewport: null,
+        launchOptions: {
+          args: ['--start-maximized'],
         },
       },
     },
