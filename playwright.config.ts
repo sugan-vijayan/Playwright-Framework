@@ -11,7 +11,13 @@ add below lines in tsconfig.json file
 }
 */
 
+import * as path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+
+const authStatePath = path.resolve(
+  __dirname,
+  'Utlity-Helpers/StorageStateAuth/orangehrm-auth.json',
+);
 /* 
 // injecting Root certificate according to application users can use
 //for this npm install ssl-root-cas
@@ -19,8 +25,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 require('ssl-root-cas')
 .inject()
-.addFile(__dirname + '/cert/demo.crt')
-.addFile(__dirname + '/cert/demo copy.crt')
+.addFile(__dirname + '/cert/dummy.crt')
+.addFile(__dirname + '/cert/dummy copy.crt')
  */
 
 
@@ -48,8 +54,15 @@ bootstrap();
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
+
+  globalSetup: [
+    path.resolve(__dirname, 'Utlity-Helpers/global-setup.ts')
+    // ,path.resolve(__dirname, 'Utlity-Helpers/global-setup.ts') //can include multiple file, if any dependecies just declare that in an spcific order how want to execute
+
+  ],
+
   // timeout: 120 * 1000,  // comment this out to use default timeout of 30 seconds for all actions
-  
+
   // expect: { // comment this out to use default timeout of 5 seconds for assertions
   //   timeout: 120 * 1000
   // },
@@ -63,37 +76,42 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
 
   /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
+  // retries: process.env.CI ? 2 : 0, // old version
+  retries: process.env.CI ? [
+    { count: 1 }, // Retry any failure once
+    { count: 3, condition: /Target crashed|worker process exited unexpectedly/ },
+  ] : 0,
+  retryStrategy: 'deferred',
 
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: [['html',{ open: 'never' }]],
-// reporter: 'html',
+  reporter: [['html', { open: 'never' }]],
+  // reporter: 'html',
   // reporter: [['html', { open: 'always' }]],// =Report will open always once test execution completed
   // reporter: [['html', { open: 'on-failure' }]],// =Report will open only when test fails
- //{ open: 'never' } 
+  //{ open: 'never' } 
   // reporter: [['html'], ['allure-playwright']],
 
-  
+
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
 
-      permissions: [],// empty array = explicitly no permissions granted for native browser dialogbox
-     // ignoreHTTPSErrors: true,//ignore HTTPS errors
+    permissions: [],// empty array = explicitly no permissions granted for native browser dialogbox
+    // ignoreHTTPSErrors: true,//ignore HTTPS errors
     // browserName:"chromium",
 
     /* Base URL to use in actions like `await page.goto('')`. */
     // baseURL: 'http://localhost:3000',
 
-    headless: false,
+    headless: true,
     //  actionTimeout: 120 * 1000  ,//120 seconds
     screenshot: 'only-on-failure',//screenshot: 'on', // screenshot: 'off',
     // video: 'on',
     video: 'retain-on-failure',//video: 'on', // video: 'off',  
 
-     // For debugging purposes, you might want to change these temporarily:
+    // For debugging purposes, you might want to change these temporarily:
     // screenshot: 'on',           // Capture screenshots for all tests
     // video: 'on',                // Record videos for all tests
 
@@ -102,69 +120,64 @@ export default defineConfig({
     // video: 'retain-on-failure',     // Current setting - saves space by only keeping failed test videos
 
 
-    
+
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
   },
-    // trace: 'retain-on-failure', // trace: 'on', // trace: 'off',
+  // trace: 'retain-on-failure', // trace: 'on', // trace: 'off',
 
 
-    // navigationTimeout: 120 * 1000,// this is for navigation actions like page.goto()
-    // actionTimeout: 120 * 1000,// this is for all actions like click, fill, etc.
+  // navigationTimeout: 120 * 1000,// this is for navigation actions like page.goto()
+  // actionTimeout: 120 * 1000,// this is for all actions like click, fill, etc.
 
 
-//******************************************************************************************************* */
-    //If I dont want put skip login "storage state" in script level
-    //instead I can Use it in cofig level as well it automatically apply for all testcases
-    // storageState :'AuthStorageSate/SalesForceAuthStorage.json'
-//******************************************************************************************************* */
+  //******************************************************************************************************* */
+  //If I dont want put skip login "storage state" in script level
+  //instead I can Use it in cofig level as well it automatically apply for all testcases
+  // storageState :'AuthStorageSate/SalesForceAuthStorage.json'
+  //******************************************************************************************************* */
 
 
-    // viewport: { width: 1920, height: 1080 },
-    // viewport:null, // disable the deafult 1280x720
-    // launchOptions:{
-    //   args:['--start-maximized'],
-    // },
+  // viewport: { width: 1920, height: 1080 },
+  // viewport:null, // disable the deafult 1280x720
+  // launchOptions:{
+  //   args:['--start-maximized'],
+  // },
 
 
   // // Add incognito mode for all browsers
-    // launchOptions: {
-    //   args: ['--incognito'],
-    // },
+  // launchOptions: {
+  //   args: ['--incognito'],
+  // },
 
 
-    /* Screenshot:
-    'off' - No screenshots
-    'on' - Take screenshots for every test
-    'only-on-failure' - Only when tests fail (current setting)
-    'retain-on-failure' - Keep screenshots only for failed tests
-    Video:
-    'off' - No video recording
-    'on' - Record video for every test
-    'retain-on-failure' - Keep videos only for failed tests
-    'on-first-retry' - Record video only on the first retry of a failed test */
+  /* Screenshot:
+  'off' - No screenshots
+  'on' - Take screenshots for every test
+  'only-on-failure' - Only when tests fail (current setting)
+  'retain-on-failure' - Keep screenshots only for failed tests
+  Video:
+  'off' - No video recording
+  'on' - Record video for every test
+  'retain-on-failure' - Keep videos only for failed tests
+  'on-first-retry' - Record video only on the first retry of a failed test */
 
   // },
   // expect: { timeout: 60 * 20 * 1000 }, // 20 minutes for assertions
-  
+
 
 
   /* Configure projects for major browsers */
   projects: [
-  {
-      name: 'auth-setup',
-      testDir: './setup-auth',
-      testMatch: '**/auth.setup.ts',
-      use: {
-        browserName: 'chromium',
-      },
-    },
-  {
+    {
       name: 'chromium',
-      testIgnore: '**/LoginpageAuthStorage.spec.ts',
+      testIgnore: [
+        '**/LoginpageAuthStorage.spec.ts',
+        '**/AdminUserSearch.storageState.spec.ts',
+      ],
       use: {
-        browserName:"chromium",
+        browserName: "chromium",
         // channel: 'chrome', // Use installed Chrome instead of bundled Chromium
         viewport: null, // disable the deafult 1280x720
         // viewport: { width: 1280, height: 720 },
@@ -175,11 +188,14 @@ export default defineConfig({
     },
     {
       name: 'chromium-authenticated',
-      testMatch: '**/LoginpageAuthStorage.spec.ts',
-      dependencies: ['auth-setup'],
+      testMatch: [
+        '**/LoginpageAuthStorage.spec.ts',
+        '**/AdminUserSearch.storageState.spec.ts',
+      ],
       use: {
         browserName: 'chromium',
-        storageState: 'playwright/authastoragestate/orangehrm-auth.json',
+        // These tests start with the shared Admin session saved by global setup.
+        storageState: authStatePath,
         viewport: null,
         launchOptions: {
           args: ['--start-maximized'],

@@ -5,6 +5,7 @@ if (credentialsList.length === 0) {
   throw new Error("No login credentials found in the JSON file");
 }
 
+// Each JSON row becomes its own independent test.
 for (const credentials of credentialsList) {
   test(`${credentials.id}: logs in using JSON credentials`, async ({ page }) => {
     await page.goto(

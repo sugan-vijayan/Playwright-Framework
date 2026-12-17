@@ -1,0 +1,58 @@
+import { existsSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
+import * as path from "node:path";
+import { chromium, expect } from "@playwright/test";
+import { getLoginUser } from "./auth-helpers";
+
+const loginUrl     = "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login";
+const dashboardUrl = "https://opensource-demo.orangehrmlive.com/web/index.php/dashboard/index";
+
+const authStateDirectory = path.resolve(__dirname, "./StorageStateAuth");
+const authStatePath      = path.join(authStateDirectory, "orangehrm-auth.json");
+
+
+const admin = getLoginUser("admin");
+export default async function globalSetup(): Promise<void> {
+  await mkdir(authStateDirectory, { recursive: true });
+  const browser = await chromium.launch();
+
+  try {
+    // Reuse the saved session when it still opens the dashboard.
+    if (existsSync(authStatePath)) {
+      const savedContext = await browser.newContext({ storageState: authStatePath });
+
+      try {
+        const savedPage = await savedContext.newPage();
+        await savedPage.goto(dashboardUrl, { waitUntil: "domcontentloaded" });
+
+        if (!savedPage.url().includes("/auth/login")) {
+          await expect(savedPage.getByRole("heading", { name: "Dashboard" })).toBeVisible({ timeout: 30_000 });
+          return;
+        }
+      } finally {
+        // Close the temporary validation context, including when returning early.
+        await savedContext.close();
+      }
+    }
+
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(loginUrl, { waitUntil: "domcontentloaded" });
+      await page.getByRole("textbox", { name: "Username" }).fill(admin.username);
+      await page.getByRole("textbox", { name: "Password" }).fill(admin.password);
+      await page.getByRole("button", { name: "Login" }).click();
+
+      await expect(page).toHaveURL(/dashboard\/index/, { timeout: 30_000 });
+      await expect(page.getByRole("heading", { name: "Dashboard" }))
+        .toBeVisible({ timeout: 30_000 });
+      await context.storageState({ path: authStatePath });
+    } finally {
+      // Close the login context after saving state or if login fails.
+      await context.close();
+    }
+  } finally {
+    // Close the setup browser on success, early return, or failure.
+    await browser.close();
+  }
+}

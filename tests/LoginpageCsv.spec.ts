@@ -20,6 +20,7 @@ if (credentialsList.length === 0) {
   throw new Error(`No login credentials found in CSV file: ${csvPath}`);
 }
 
+// Each CSV row becomes its own independent test.
 for (const credentials of credentialsList) {
   test(`${credentials.id}: logs in using CSV credentials`, async ({ page }) => {
     await page.goto(
