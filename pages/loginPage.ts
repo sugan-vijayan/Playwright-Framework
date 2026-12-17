@@ -6,7 +6,6 @@ export class LoginPage extends BasePage {
   private readonly passwordInput         = this.Page.getByRole("textbox", {name: "Password"});
   private readonly loginButtonLocator    = this.Page.getByRole("button", {name: "Login"});
 
-  private readonly dashboardHeading      = this.Page.getByRole("heading", {name: "Dashboard"});
   private readonly invalidCredentialsMessage = this.Page.getByText("Invalid credentials");
   private readonly requiredMessages      = this.Page.getByText("Required");
   private readonly forgotPasswordLink    = this.Page.getByText("Forgot your password?");
@@ -14,68 +13,62 @@ export class LoginPage extends BasePage {
   private readonly cancelButton          = this.Page.getByRole("button", {name: "Cancel"});
 
   
-  async loginApplication(): Promise<void> {
-    await this.enterUsername("Admin");
-    await this.enterPassword("admin123");
+  async loginApplication(username: string, password: string) {
+    await this.enterUsername(username);
+    await this.enterPassword(password);
     await this.submitLogin();
   }
 
-  async enterUsername(username: string): Promise<void> {
+  async enterUsername(username: string) {
     await this.clearAndFill(this.usernameInput, username);
   }
 
-  async enterPassword(password: string): Promise<void> {
+  async enterPassword(password: string) {
     await this.clearAndFill(this.passwordInput, password);
   }
 
-  async submitLogin(): Promise<void> {
+  async submitLogin() {
     await this.click(this.loginButtonLocator);
   }
 
-  async submitLoginWithEnter(): Promise<void> {
+  async submitLoginWithEnter() {
     await this.passwordInput.press("Enter");
   }
 
-  async expectLoginForm(): Promise<void> {
+  async expectLoginForm() {
     await this.expectTitle("OrangeHRM");
     await this.expectVisible(this.usernameInput);
     await this.expectVisible(this.passwordInput);
     await this.expectVisible(this.loginButtonLocator);
   }
 
-  async expectDashboard(): Promise<void> {
-    await this.expectTitle("OrangeHRM");
-    await this.expectUrl(/dashboard\/index/);
-    await this.expectVisible(this.dashboardHeading);
-  }
-
-  async expectLoginRejected(): Promise<void> {
+  async expectLoginRejected() {
     await this.expectVisible(this.invalidCredentialsMessage);
     await this.expectUrl(/auth\/login/);
   }
 
-  async expectRequiredErrors(count: number): Promise<void> {
+  async expectRequiredErrors(count: number) {
     await this.expectCount(this.requiredMessages, count);
   }
 
-  async expectPasswordMasked(): Promise<void> {
+  async expectPasswordMasked() {
     await this.expectAttribute(this.passwordInput, "type", "password");
   }
 
-  async openPasswordReset(): Promise<void> {
+  async openPasswordReset() {
     await this.click(this.forgotPasswordLink);
   }
 
-  async expectPasswordResetPage(): Promise<void> {
+  async expectPasswordResetPage() {
     await this.expectUrl(/auth\/requestPasswordResetCode/);
     await this.expectVisible(this.resetPasswordHeading);
   }
 
-  async cancelPasswordReset(): Promise<void> {
+  async cancelPasswordReset() {
     await this.click(this.cancelButton);
   }
 
-  async expectLoginPage(): Promise<void> {
+  async expectLoginPage() {
     await this.expectUrl(/auth\/login/);
   }
 }

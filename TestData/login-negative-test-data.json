@@ -1,0 +1,22 @@
+[
+  {
+    "id": "invalid-password",
+    "username": "Admin",
+    "password": "wrongPassword"
+  },
+  {
+    "id": "invalid-username",
+    "username": "InvalidUser",
+    "password": "admin123"
+  },
+  {
+    "id": "invalid-username-and-password",
+    "username": "InvalidUser",
+    "password": "wrongPassword"
+  },
+  {
+    "id": "whitespace-only",
+    "username": "   ",
+    "password": "   "
+  }
+]
