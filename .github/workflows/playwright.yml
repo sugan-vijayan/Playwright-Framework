@@ -1,13 +1,41 @@
 name: Playwright Tests
 on:
- # push:
- #   branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      test_env:
+        description: Environment to test
+        required: true
+        type: choice
+        options:
+          - qaGe1
+          - qaGe2
+          - staging
+          - prod
+        default: qaGe2
+  push:
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
 jobs:
   test:
     timeout-minutes: 60
     runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.event.inputs.test_env || 'qaGe2' }}
+    env:
+      test_env: ${{ github.event.inputs.test_env || 'qaGe2' }}
+      QA_GE1_LOGIN_ADMIN_USERNAME: ${{ secrets.QA_GE1_LOGIN_ADMIN_USERNAME }}
+      QA_GE1_LOGIN_ADMIN_PASSWORD: ${{ secrets.QA_GE1_LOGIN_ADMIN_PASSWORD }}
+      QA_GE1_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.QA_GE1_LOGIN_DUMMY_USERNAME }}
+      QA_GE2_LOGIN_ADMIN_USERNAME: ${{ secrets.QA_GE2_LOGIN_ADMIN_USERNAME }}
+      QA_GE2_LOGIN_ADMIN_PASSWORD: ${{ secrets.QA_GE2_LOGIN_ADMIN_PASSWORD }}
+      QA_GE2_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.QA_GE2_LOGIN_DUMMY_USERNAME }}
+      STAGING_LOGIN_ADMIN_USERNAME: ${{ secrets.STAGING_LOGIN_ADMIN_USERNAME }}
+      STAGING_LOGIN_ADMIN_PASSWORD: ${{ secrets.STAGING_LOGIN_ADMIN_PASSWORD }}
+      STAGING_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.STAGING_LOGIN_DUMMY_USERNAME }}
+      PROD_LOGIN_ADMIN_USERNAME: ${{ secrets.PROD_LOGIN_ADMIN_USERNAME }}
+      PROD_LOGIN_ADMIN_PASSWORD: ${{ secrets.PROD_LOGIN_ADMIN_PASSWORD }}
+      PROD_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.PROD_LOGIN_DUMMY_USERNAME }}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
