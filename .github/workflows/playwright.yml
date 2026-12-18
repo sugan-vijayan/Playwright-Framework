@@ -56,14 +56,22 @@ jobs:
           playwright-report/
           test-results/report.json
         retention-days: 30
-    - name: Email Playwright report
+    - name: Add test cases to workflow summary
       if: always()
       env:
-        M365_TENANT_ID: ${{ secrets.M365_TENANT_ID }}
-        M365_CLIENT_ID: ${{ secrets.M365_CLIENT_ID }}
-        M365_CLIENT_SECRET: ${{ secrets.M365_CLIENT_SECRET }}
-        REPORT_FROM_EMAIL: ${{ secrets.REPORT_FROM_EMAIL }}
-        REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
         REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      run: node scripts/send-playwright-report.js
+      run: node scripts/2-Report_summary.js
+    # Microsoft Graph email can be enabled later by uncommenting this step and
+    # configuring the M365_* and REPORT_* repository secrets.
+    # - name: Email Playwright report
+    #   if: always()
+    #   env:
+    #     M365_TENANT_ID: ${{ secrets.M365_TENANT_ID }}
+    #     M365_CLIENT_ID: ${{ secrets.M365_CLIENT_ID }}
+    #     M365_CLIENT_SECRET: ${{ secrets.M365_CLIENT_SECRET }}
+    #     REPORT_FROM_EMAIL: ${{ secrets.REPORT_FROM_EMAIL }}
+    #     REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
+    #     REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+    #     GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    #   run: node scripts/1-Report_mail.js
