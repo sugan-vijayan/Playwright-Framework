@@ -6,3 +6,7 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /Utlity-Helpers/StorageStateAuth/
+
+# Local credentials are loaded after the selected environment file.
+/environmentConfig/.env.local
+/environmentConfig/.env.*.local

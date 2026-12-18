@@ -1,13 +1,13 @@
 [
   {
     "id": "invalid-password",
-    "username": "Admin",
+    "username": "",
     "password": "wrongPassword"
   },
   {
     "id": "invalid-username",
     "username": "InvalidUser",
-    "password": "admin123"
+    "password": ""
   },
   {
     "id": "invalid-username-and-password",

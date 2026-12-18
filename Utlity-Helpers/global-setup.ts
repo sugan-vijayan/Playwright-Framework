@@ -3,16 +3,17 @@ import { mkdir } from "node:fs/promises";
 import * as path from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { getLoginUser } from "./auth-helpers";
+import { getAuthStorageStatePath } from "./auth-storage-state";
+import ENVs from "./env";
 
-const loginUrl     = "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login";
-const dashboardUrl = "https://opensource-demo.orangehrmlive.com/web/index.php/dashboard/index";
-
-const authStateDirectory = path.resolve(__dirname, "./StorageStateAuth");
-const authStatePath      = path.join(authStateDirectory, "orangehrm-auth.json");
-
-
-const admin = getLoginUser("admin");
 export default async function globalSetup(): Promise<void> {
+  const selectedEnvironment = process.env.test_env!;
+  const authStatePath = getAuthStorageStatePath(selectedEnvironment);
+  const authStateDirectory = path.dirname(authStatePath);
+  const admin = getLoginUser("admin");
+  const loginUrl = ENVs.LOGIN_URL;
+  const dashboardUrl = ENVs.DASHBOARD_URL;
+
   await mkdir(authStateDirectory, { recursive: true });
   const browser = await chromium.launch();
 

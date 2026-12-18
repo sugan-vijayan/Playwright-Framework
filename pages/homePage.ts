@@ -1,4 +1,5 @@
 import { BasePage } from "./basePage";
+import ENVs from "../Utlity-Helpers/env";
 
 export class HomePage extends BasePage {
 
@@ -6,9 +7,7 @@ export class HomePage extends BasePage {
   private readonly adminLink = this.Page.getByRole("link", { name: "Admin" });
 
   async openDashboard() {
-    await this.Page.goto(
-      "https://opensource-demo.orangehrmlive.com/web/index.php/dashboard/index",
-    );
+    await this.Page.goto(ENVs.DASHBOARD_URL);
   }
 
   async reload() {

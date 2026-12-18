@@ -1,10 +1,11 @@
 import { test } from "../pages/customFixtures/fixtures";
-
-const loginUrl =  "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login";
+import ENVs from "../Utlity-Helpers/env";
 
 test.describe("OrangeHRM login page", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto(loginUrl, { waitUntil: "domcontentloaded" });
+    await page.goto(ENVs.LOGIN_URL, {
+      waitUntil: "domcontentloaded",
+    });
   });
 
   test("displays the login form and expected fields", async ({ pageObjects }) => {

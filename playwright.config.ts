@@ -13,11 +13,11 @@ add below lines in tsconfig.json file
 
 import * as path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { loadEnvironment } from './Utlity-Helpers/load-environment';
+import { getAuthStorageStatePath } from './Utlity-Helpers/auth-storage-state';
 
-const authStatePath = path.resolve(
-  __dirname,
-  'Utlity-Helpers/StorageStateAuth/orangehrm-auth.json',
-);
+const selectedEnvironment = loadEnvironment();
+const authStatePath = getAuthStorageStatePath(selectedEnvironment);
 /* 
 // injecting Root certificate according to application users can use
 //for this npm install ssl-root-cas
@@ -38,16 +38,6 @@ commonly needed in corporate networks that require a proxy to reach the internet
 const { bootstrap } = require('global-agent');
 bootstrap();
 */
-
-
-/**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-// import dotenv from 'dotenv';
-// import path from 'path';
-// dotenv.config({ path: path.resolve(__dirname, '.env') });
-
 
 
 /**

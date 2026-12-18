@@ -6,15 +6,23 @@
   "author": "Sugan V (Senior SDET)",
   "type": "commonjs",
   "main": "index.js",
-  "scripts": {},
+  "scripts": {
+    "env:01Loginpage_qaGe1":"cross-env test_env=qaGe1 npx playwright test 01Loginpage.spec.ts",
+    "env:01Loginpage_qaGe2":"cross-env test_env=qaGe2 npx playwright test 01Loginpage.spec.ts",
+    "env:01Loginpage_staging":"cross-env test_env=staging npx playwright test 01Loginpage.spec.ts",
+    "env:01Loginpage_prod":"cross-env test_env=prod npx playwright test 01Loginpage.spec.ts"
+  },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "axios": "^1.22.0",
+    "cross-env": "^10.1.0",
     "csv-parse": "^7.0.3",
+    "date-and-time": "^4.9.0",
     "dotenv": "^18.0.10",
     "fs": "^0.0.1-security",
+    "jira-client": "^8.2.2",
     "path": "^0.12.7"
   },
   "dependencies": {

@@ -5,7 +5,7 @@ Purpose:
 Usage:
 - Each spec calls loadLoginCredentialsCsv() or loadAdminUserSearchCsv() at
   the top level, before the loop registers a test for each returned row.
-- Example: const credentialsList = loadLoginCredentialsCsv();
+- Example: const loginCredentials = loadLoginCredentialsCsv();
 - loadLoginCredentialsCsv() and loadAdminUserSearchCsv() validate their CSV
   files and return ready-to-use records. Playwright may evaluate the spec
   separately in multiple workers, so loading can happen per worker.
@@ -16,8 +16,8 @@ import { parse } from "csv-parse/sync";
 
 export interface CsvLoginCredentials {
   id: string;
-  username: string;
-  password: string;
+  usernameEnvironmentVariable: string;
+  passwordEnvironmentVariable: string;
 }
 
 export interface AdminUserSearchData {
@@ -41,13 +41,13 @@ type CsvDataRowMapper<ParsedData> = (
 
 /* 
 - loadCsvData:
-  Internal function called by loadLoginCredentialsCsv() and loadAdminUserSearchCsv(). 
-  loadCsvData() reads and parses the file, checksrequired column names and data values, 
-  then maps each row into the requested
+  Internal function called by loadLoginCredentialsCsv() and
+  loadAdminUserSearchCsv(). loadCsvData() reads and parses the file, checks
+  required column names and data values, then maps each row into the requested
   TypeScript data shape. Both exported loaders use loadCsvData() to avoid
   duplicating file reading and validation.
-  Example: login data requires the "username" header. If it is renamed to
-  "userName", loadCsvData() throws a missing-column error before tests are added.
+  Example: login test-case data requires the "id" header. If it is renamed,
+  loadCsvData() throws a missing-column error before tests are added.
   */
 
 // Reads a CSV, confirms its columns, validates each row, then maps rows to typed data.
@@ -118,26 +118,38 @@ function getRequiredValue(row: CsvDataRow,columnName: string,recordNumber: numbe
 
   return value.trim();
 }
-/* 
+/*
 - loadLoginCredentialsCsv:
   Loads login-credentials.csv and returns CsvLoginCredentials records.
-  Example: const credentialsList = loadLoginCredentialsCsv();
-  Use the returned records to create one login test per CSV row.
-   */
-// Loads login CSV records and maps the required fields to the login data interface.
+  Example: const loginCredentials = loadLoginCredentialsCsv();
+  Use the returned records to create one login test per CSV row. The CSV
+  contains test-case IDs only; usernames and passwords come from environment
+  variables through the validCredentials fixture.
+*/
+// Loads login test-case IDs without reading credentials from the CSV file.
 export function loadLoginCredentialsCsv(): CsvLoginCredentials[] {
   const loginCredentials = loadCsvData<CsvLoginCredentials>(
     "login-credentials.csv",
     "login credentials",
-    ["id", "username", "password"],
+    ["id", "usernameEnvironmentVariable", "passwordEnvironmentVariable"],
     (row, recordNumber, csvPath) => {
-      const credentials: CsvLoginCredentials = {
+      const loginCredential: CsvLoginCredentials = {
         id: getRequiredValue(row, "id", recordNumber, csvPath),
-        username: getRequiredValue(row, "username", recordNumber, csvPath),
-        password: getRequiredValue(row, "password", recordNumber, csvPath),
+        usernameEnvironmentVariable: getRequiredValue(
+          row,
+          "usernameEnvironmentVariable",
+          recordNumber,
+          csvPath,
+        ),
+        passwordEnvironmentVariable: getRequiredValue(
+          row,
+          "passwordEnvironmentVariable",
+          recordNumber,
+          csvPath,
+        ),
       };
 
-      return credentials;
+      return loginCredential;
     },
   );
 
@@ -191,13 +203,10 @@ Plain-English guide to csv-data-loader.ts:
     uses the returned records to register one test for each CSV row.
 
 - CsvLoginCredentials interface:
-  - Describes the fields that one login test record must have: id, username,
-    and password.
-  - For example, one returned record looks like:
-    { id: "TC001", username: "Admin", password: "..." }
-  - TypeScript uses CsvLoginCredentials to check the shape of login records
-    in code. CsvLoginCredentials does not inspect or validate the CSV file
-    at runtime; getRequiredValue() performs the runtime value checks.
+  - Describes one login CSV test-case record. The record contains a test ID
+    and the environment-variable names used to obtain its credentials.
+  - The CSV stores the variable names, not the secret values. For example,
+    LOGIN_ADMIN_USERNAME identifies the variable that holds the username.
 
 - AdminUserSearchData interface:
   - Describes the fields that one Admin user-search test record must have:
@@ -247,11 +256,12 @@ Plain-English guide to csv-data-loader.ts:
 
 - loadLoginCredentialsCsv function:
   - loadLoginCredentialsCsv() calls loadCsvData() to read
-    login-credentials.csv and require the id, username, and password columns.
+    login-credentials.csv and require the test ID and credential-variable columns.
   - The mapRow callback passed by loadLoginCredentialsCsv() calls
-    getRequiredValue() for each field and creates a CsvLoginCredentials record.
-  - loadLoginCredentialsCsv() returns all validated login records so a spec
-    can register a test for each record.
+    getRequiredValue() to read those columns and creates a CsvLoginCredentials.
+  - loadLoginCredentialsCsv() returns the case data. A spec uses the environment
+    variable names in each record to retrieve credentials without storing
+    username or password values in the CSV.
 
 - loadAdminUserSearchCsv function:
   - loadAdminUserSearchCsv() calls loadCsvData() to read
@@ -269,9 +279,9 @@ Plain-English guide to csv-data-loader.ts:
   - loadCsvData() reads and parses the CSV, checks the required headers,
     and sends each row to the mapper.
   - The mapRow callback passed by loadLoginCredentialsCsv() uses
-    getRequiredValue() to check each required value and creates a
-    CsvLoginCredentials object.
-  - loadLoginCredentialsCsv() returns an array of ready-to-use login records.
-    The spec uses each record to register a test.
+    getRequiredValue() to read each test ID and credential-variable name.
+  - loadLoginCredentialsCsv() returns the case records. The spec registers one
+    test per record and resolves credentials from the environment variables
+    named in that record.
 */
 

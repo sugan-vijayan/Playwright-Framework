@@ -1,36 +1,89 @@
-import * as path from "node:path";
 import {
   expect,
   type Page,
   type TestInfo,
 } from "@playwright/test";
 import users from "../TestData/multi-user-credentials.json";
+import { getAuthStorageStatePath } from "./auth-storage-state";
+import ENVs from "./env";
 
-const loginUrl      = "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login";
-const dashboardUrl  = "https://opensource-demo.orangehrmlive.com/web/index.php/dashboard/index";
-const authStatePath = path.resolve(__dirname,"./StorageStateAuth/orangehrm-auth.json");
+type LoginUserDefinition = (typeof users)[number];
+type LoginUser = Omit<
+  LoginUserDefinition,
+  "usernameEnvironmentVariable" | "passwordEnvironmentVariable"
+> & {
+  username: string;
+  password: string;
+};
 
-/* users is a whole list from your JSON, 
-you cannot use "typeof users" as the return type for a function - that will returns only one user. 
-Adding [number] pulls out the shape of just one JSON entry: { id: string; password: string } */
-type LoginUser = (typeof users)[number];  
+const credentialEnvironmentPrefixes: Readonly<Record<string, string>> = {
+  prod: "PROD",
+  qaGe1: "QA_GE1",
+  qaGe2: "QA_GE2",
+  staging: "STAGING",
+};
 
-export function getLoginUser(userId: string): LoginUser {
-  let selectedUser: LoginUser | undefined;
+export function getLoginCredentialsFromEnvironment(
+  usernameEnvironmentVariable: string,
+  passwordEnvironmentVariable: string,
+): { username: string; password: string } {
+  const selectedEnvironment = process.env.test_env;
+  const environmentPrefix = selectedEnvironment
+    ? credentialEnvironmentPrefixes[selectedEnvironment]
+    : undefined;
 
-   for (const user of users) {
-    if (user.id === userId) {
-      selectedUser = user;
-      break;
-    }
-   }
-    if (!selectedUser) {
-    throw new Error(`No login data found for user ID: ${userId}`);
-   }
-    return selectedUser;
+  if (!environmentPrefix) {
+    throw new Error(
+      `Set test_env to one of: ${Object.keys(credentialEnvironmentPrefixes).join(", ")}`,
+    );
+  }
+
+  const usernameVariable = `${environmentPrefix}_${usernameEnvironmentVariable}`;
+  const passwordVariable = `${environmentPrefix}_${passwordEnvironmentVariable}`;
+  const username = process.env[usernameVariable];
+  const password = process.env[passwordVariable];
+
+  if (!username || !password) {
+    throw new Error(
+      `Set "${usernameVariable}" and "${passwordVariable}" ` +
+        `in environment "${selectedEnvironment}"`,
+    );
+  }
+
+  return {
+    username,
+    password,
+  };
 }
 
- export async function loginAs(page: Page, userId: string, testInfo?: TestInfo) {
+export function getLoginUser(userId: string): LoginUser {
+  const selectedUser = users.find((user) => {
+    return user.id === userId;
+  });
+
+  if (!selectedUser) {
+    throw new Error(`No login data found for user ID: ${userId}`);
+  }
+
+  const loginCredentials = getLoginCredentialsFromEnvironment(
+    selectedUser.usernameEnvironmentVariable,
+    selectedUser.passwordEnvironmentVariable,
+  );
+
+  return {
+    id: selectedUser.id,
+    role: selectedUser.role,
+    username: loginCredentials.username,
+    password: loginCredentials.password,
+    expectedLogin: selectedUser.expectedLogin,
+  };
+}
+
+export async function loginAs(
+  page: Page,
+  userId: string,
+  testInfo?: TestInfo,
+) {
   const user = getLoginUser(userId);
   if (testInfo) {
     testInfo.annotations.push({
@@ -38,7 +91,9 @@ export function getLoginUser(userId: string): LoginUser {
       description: `${user.role}: ${user.username}`,
     });
   }
-  await page.goto(loginUrl, { waitUntil: "domcontentloaded" });
+  await page.goto(ENVs.LOGIN_URL, {
+    waitUntil: "domcontentloaded",
+  });
   await page.getByRole("textbox", { name: "Username" }).fill(user.username);
   await page.getByRole("textbox", { name: "Password" }).fill(user.password);
   await page.getByRole("button", { name: "Login" }).click();
@@ -49,11 +104,15 @@ export function getLoginUser(userId: string): LoginUser {
 export async function ensureAuthenticated(page: Page,testInfo?: TestInfo): Promise<void> {
   const admin     = getLoginUser("admin");
   const returnUrl = page.url();
-  await page.goto(dashboardUrl, { waitUntil: "domcontentloaded" });
+  await page.goto(ENVs.DASHBOARD_URL, {
+    waitUntil: "domcontentloaded",
+  });
 
   if (page.url().includes("/auth/login")) {
     await loginAs(page, admin.id);
     await expect(page).toHaveURL(/dashboard\/index/, { timeout: 30_000 });
+    const selectedEnvironment = process.env.test_env!;
+    const authStatePath = getAuthStorageStatePath(selectedEnvironment);
     await page.context().storageState({ path: authStatePath });
   }
 
@@ -71,7 +130,7 @@ export async function ensureAuthenticated(page: Page,testInfo?: TestInfo): Promi
 
   if (isHttpUrl) {
     const isLoginPage = returnUrl.includes("/auth/login");
-    const isDashboardPage = returnUrl === dashboardUrl;
+    const isDashboardPage = returnUrl === ENVs.DASHBOARD_URL;
 
     if (!isLoginPage && !isDashboardPage) {
       shouldRestorePreviousPage = true;
