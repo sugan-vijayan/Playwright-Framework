@@ -1,6 +1,7 @@
 import { test } from "../pages/customFixtures/fixtures";
-import { csvLoginCredentials } from "../Utlity-Helpers/csv-login-credentials-loader";
+import { loadLoginCredentialsCsv } from "../Utlity-Helpers/csv-data-loader";
 
+const csvLoginCredentials = loadLoginCredentialsCsv();
 const loginUrl = "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login";
 
 test.describe("Login using CSV credentials", () => {
@@ -11,13 +12,8 @@ test.describe("Login using CSV credentials", () => {
 
   // Each CSV row becomes its own independent test.
   for (const credentials of csvLoginCredentials) {
-    test(
-      `${credentials.id}: logs in using CSV credentials`,
-      async ({ pageObjects }) => {
-        await pageObjects.loginPage.loginApplication(
-          credentials.username,
-          credentials.password,
-        );
+    test(`${credentials.id}: logs in using CSV credentials`, async ({ pageObjects }) => {
+        await pageObjects.loginPage.loginApplication(credentials.username, credentials.password);
         await pageObjects.homePage.expectDashboard();
       },
     );
