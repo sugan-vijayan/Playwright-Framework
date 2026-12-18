@@ -7,10 +7,10 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
-    "env:01Loginpage_qaGe1":"cross-env test_env=qaGe1 npx playwright test 01Loginpage.spec.ts",
-    "env:01Loginpage_qaGe2":"cross-env test_env=qaGe2 npx playwright test 01Loginpage.spec.ts",
-    "env:01Loginpage_staging":"cross-env test_env=staging npx playwright test 01Loginpage.spec.ts",
-    "env:01Loginpage_prod":"cross-env test_env=prod npx playwright test 01Loginpage.spec.ts"
+    "env:qaGe1":"cross-env test_env=qaGe1 npx playwright test 01Loginpage.spec.ts",
+    "env:qaGe2":"cross-env test_env=qaGe2 npx playwright test 01Loginpage.spec.ts",
+    "env:staging":"cross-env test_env=staging npx playwright test 01Loginpage.spec.ts",
+    "env:prod":"cross-env test_env=prod npx playwright test 01Loginpage.spec.ts"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",

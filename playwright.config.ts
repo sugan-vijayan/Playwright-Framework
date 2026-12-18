@@ -77,7 +77,10 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: [['html', { open: 'never' }]],
+  reporter: [
+    ['html', { open: 'never' }],
+    ['json', { outputFile: 'test-results/report.json' }],
+  ],
   // reporter: 'html',
   // reporter: [['html', { open: 'always' }]],// =Report will open always once test execution completed
   // reporter: [['html', { open: 'on-failure' }]],// =Report will open only when test fails
