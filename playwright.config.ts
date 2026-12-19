@@ -47,7 +47,7 @@ export default defineConfig({
 
   globalSetup: [
     path.resolve(__dirname, 'Utlity-Helpers/global-setup.ts')
-    // ,path.resolve(__dirname, 'Utlity-Helpers/global-setup.ts') //can include multiple file, if any dependecies just declare that in an spcific order how want to execute
+    // ,path.resolve(__dirname, 'Utlity-Helpers/global-setup.ts') //can include multiple global setupfile, if any dependecies just declare that in an spcific order how want to execute
 
   ],
 
@@ -119,9 +119,9 @@ export default defineConfig({
 
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
+    trace: 'on',
   },
-  // trace: 'retain-on-failure', // trace: 'on', // trace: 'off',
+  // trace: 'retain-on-failure', // trace: 'on', // trace: 'off', //'on-first-retry'
 
 
   // navigationTimeout: 120 * 1000,// this is for navigation actions like page.goto()
