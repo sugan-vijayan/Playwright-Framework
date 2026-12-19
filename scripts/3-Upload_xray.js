@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 
 const XRAY_AUTH_URL = 'https://xray.cloud.getxray.app/api/v2/authenticate';
-const XRAY_IMPORT_URL = 'https://xray.cloud.getxray.app/api/v2/import/execution/junit';
+const XRAY_IMPORT_URL = 'https://xray.cloud.getxray.app/api/v2/import/execution/junit/multipart';
 
 async function authenticate(clientId, clientSecret) {
   const response = await fetch(XRAY_AUTH_URL, {
@@ -24,7 +24,7 @@ async function authenticate(clientId, clientSecret) {
 async function uploadJunitReport({ filePath, projectKey, token, testExecutionKey }) {
   const report = fs.readFileSync(filePath);
   const form = new FormData();
-  form.append('file', new Blob([report], { type: 'application/xml' }), 'junit-results.xml');
+  form.append('results', new Blob([report], { type: 'application/xml' }), 'junit-results.xml');
 
   const url = new URL(XRAY_IMPORT_URL);
   url.searchParams.set('projectKey', projectKey);
