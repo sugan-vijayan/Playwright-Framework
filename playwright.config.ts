@@ -94,6 +94,7 @@ export default defineConfig({
   use: {
 
     permissions: [],// empty array = explicitly no permissions granted for native browser dialogbox
+    navigationTimeout: 60*1000,
     // ignoreHTTPSErrors: true,//ignore HTTPS errors
     // browserName:"chromium",
 

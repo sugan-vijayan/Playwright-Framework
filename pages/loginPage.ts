@@ -32,7 +32,7 @@ export class LoginPage extends BasePage {
   }
 
   async submitLoginWithEnter() {
-    await this.passwordInput.press("ant");
+    await this.passwordInput.press("Enter");
   }
 
   async expectLoginForm() {

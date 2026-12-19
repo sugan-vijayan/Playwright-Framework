@@ -20,6 +20,18 @@ export function loadEnvironment(): string {
   // VS Code test discovery may start without the environment set by an npm script.
   const selectedEnvironment = process.env.test_env || "qaGe2";
 
+  try {
+    return loadEnvironmentConfig(selectedEnvironment);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(
+      `[Playwright startup] Environment configuration loading failed for "${selectedEnvironment}". No test cases were run. Cause: ${reason}`,
+    );
+    throw error;
+  }
+}
+
+function loadEnvironmentConfig(selectedEnvironment: string): string {
   if (!supportedEnvironments.includes(selectedEnvironment)) {
     throw new Error(
       `Set test_env to one of: ${supportedEnvironments.join(", ")}`,

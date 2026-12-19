@@ -47,7 +47,23 @@ jobs:
       run: npx playwright install --with-deps
     - name: Run Playwright tests
       id: playwright-tests
-      run: npm run "env:${{ env.test_env }}"
+      env:
+        TEST_ENV: ${{ env.test_env }}
+      run: |
+        if npm run "env:$TEST_ENV"; then
+          :
+        else
+          status=$?
+          message="Playwright failed in '$TEST_ENV'. Check this step's logs for configuration, global setup, or test failure details."
+          echo "::error title=Playwright run failed::$message"
+          {
+            echo "## Playwright run failed"
+            echo
+            echo "- Environment: \`$TEST_ENV\`"
+            echo "- See the test step logs for the configuration, global setup, or test error."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+        fi
     - name: Import Playwright results into Xray
       id: xray-import
       if: always()
