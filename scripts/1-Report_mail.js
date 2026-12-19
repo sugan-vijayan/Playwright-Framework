@@ -53,6 +53,7 @@ function collectTestCases(report) {
         cases.push({
           title: [...titles, spec.title].filter(Boolean).join(' > ') + project,
           status: getTestStatus(test),
+          annotations: Array.isArray(test.annotations) ? test.annotations : [],
         });
       }
     }
@@ -75,7 +76,14 @@ function buildEmailHtml({ cases, environment, runUrl, artifactUrl }) {
     return result;
   }, {});
   const list = cases.length
-    ? cases.map((test) => `<li><strong>${escapeHtml(test.status)}</strong>: ${escapeHtml(test.title)}</li>`).join('')
+    ? cases.map((test) => {
+      const annotation = test.annotations
+        .map((item) => item.description || item.type)
+        .filter(Boolean)
+        .join('; ');
+      const note = annotation ? `<br><small>Annotation: ${escapeHtml(annotation)}</small>` : '';
+      return `<li><strong>${escapeHtml(test.status)}</strong>: ${escapeHtml(test.title)}${note}</li>`;
+    }).join('')
     : '<li>No test cases were recorded.</li>';
   const links = [
     runUrl && `<p><a href="${escapeHtml(runUrl)}">Open GitHub Actions run</a></p>`,

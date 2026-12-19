@@ -46,7 +46,36 @@ jobs:
     - name: Install Playwright Browsers
       run: npx playwright install --with-deps
     - name: Run Playwright tests
+      id: playwright-tests
       run: npm run "env:${{ env.test_env }}"
+    - name: Import Playwright results into Xray
+      id: xray-import
+      if: always()
+      env:
+        XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+        XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        XRAY_PROJECT_KEY: PTR
+        XRAY_TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
+      run: node scripts/3-Upload_xray.js
+    - name: Add run history comment to Xray
+      if: ${{ always() && steps.xray-import.outcome == 'success' }}
+      env:
+        JIRA_BASE_URL: https://suganth456.atlassian.net
+        JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+        JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        TEST_ENV: ${{ env.test_env }}
+        TEST_RESULT: ${{ steps.playwright-tests.outcome }}
+        TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        comment="$(printf 'Playwright CI run\nEnvironment: %s\nResult: %s\nTime: %s\nGitHub run: %s' \
+          "$TEST_ENV" "$TEST_RESULT" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$RUN_URL")"
+        payload="$(jq -n --arg body "$comment" '{body: $body}')"
+        curl --fail-with-body --silent --show-error \
+          --user "$JIRA_USER_EMAIL:$JIRA_API_TOKEN" \
+          --header "Content-Type: application/json" \
+          --data "$payload" \
+          "$JIRA_BASE_URL/rest/api/2/issue/$TEST_EXECUTION_KEY/comment"
     - uses: actions/upload-artifact@v7
       id: upload-report
       if: ${{ !cancelled() }}
@@ -55,6 +84,7 @@ jobs:
         path: |
           playwright-report/
           test-results/report.json
+          test-results/junit-results.xml
         retention-days: 30
     - name: Add test cases to workflow summary
       if: always()

@@ -8,17 +8,17 @@ test.describe("OrangeHRM login page", () => {
     });
   });
 
-  test("displays the login form and expected fields", async ({ pageObjects }) => {
+  test("PTR-17 - displays the login form and expected fields", async ({ pageObjects }) => {
     await pageObjects.loginPage.expectLoginForm();
   });
 
-  test("logs in successfully with valid credentials",async ({ pageObjects, validCredentials }) => {
+  test("PTR-16 - logs in successfully with valid credentials",async ({ pageObjects, validCredentials }) => {
       await pageObjects.loginPage.loginApplication(validCredentials.username, validCredentials.password);
       await pageObjects.homePage.expectDashboard();
     },
   );
 
-  test("submits valid credentials when Enter is pressed",async ({ pageObjects, validCredentials }) => {
+  test("PTR-15 - submits valid credentials when Enter is pressed",async ({ pageObjects, validCredentials }) => {
       await pageObjects.loginPage.enterUsername(validCredentials.username);
       await pageObjects.loginPage.enterPassword(validCredentials.password);
       await pageObjects.loginPage.submitLoginWithEnter();
@@ -26,7 +26,7 @@ test.describe("OrangeHRM login page", () => {
     },
   );
 
-  test("rejects an invalid password",async ({ pageObjects, negativeLoginCases }) => {
+  test("PTR-14 - rejects an invalid password",async ({ pageObjects, negativeLoginCases }) => {
       const credentials = negativeLoginCases.invalidPassword;
       await pageObjects.loginPage.enterUsername(credentials.username);
       await pageObjects.loginPage.enterPassword(credentials.password);
@@ -35,7 +35,7 @@ test.describe("OrangeHRM login page", () => {
     },
   );
 
-  test("rejects an invalid username", async ({ pageObjects, negativeLoginCases }) => {
+  test("PTR-13 - rejects an invalid username", async ({ pageObjects, negativeLoginCases }) => {
       const credentials = negativeLoginCases.invalidUsername;
       await pageObjects.loginPage.enterUsername(credentials.username);
       await pageObjects.loginPage.enterPassword(credentials.password);
@@ -44,7 +44,7 @@ test.describe("OrangeHRM login page", () => {
     },
   );
 
-  test("rejects both invalid credentials",async ({ pageObjects, negativeLoginCases }) => {
+  test("PTR-12 - rejects both invalid credentials",async ({ pageObjects, negativeLoginCases }) => {
       const credentials = negativeLoginCases.invalidUsernameAndPassword;
       await pageObjects.loginPage.enterUsername(credentials.username);
       await pageObjects.loginPage.enterPassword(credentials.password);
@@ -53,33 +53,33 @@ test.describe("OrangeHRM login page", () => {
     },
   );
 
-  test("shows required errors when both fields are empty",async ({ pageObjects }) => {
+  test("PTR-11 - shows required errors when both fields are empty",async ({ pageObjects }) => {
       await pageObjects.loginPage.submitLogin();
       await pageObjects.loginPage.expectRequiredErrors(2);
     },
   );
 
-  test("shows a required error when username is empty",async ({ pageObjects, validCredentials }) => {
+  test("PTR-10 - shows a required error when username is empty",async ({ pageObjects, validCredentials }) => {
       await pageObjects.loginPage.enterPassword(validCredentials.password);
       await pageObjects.loginPage.submitLogin();
       await pageObjects.loginPage.expectRequiredErrors(1);
     },
   );
 
-  test("shows a required error when password is empty",async ({ pageObjects, validCredentials }) => {
+  test("PTR-9 - shows a required error when password is empty",async ({ pageObjects, validCredentials }) => {
       await pageObjects.loginPage.enterUsername(validCredentials.username);
       await pageObjects.loginPage.submitLogin();
       await pageObjects.loginPage.expectRequiredErrors(1);
     },
   );
 
-  test("keeps the password masked by default",async ({ pageObjects, validCredentials }) => {
+  test("PTR-8 - keeps the password masked by default",async ({ pageObjects, validCredentials }) => {
       await pageObjects.loginPage.enterPassword(validCredentials.password);
       await pageObjects.loginPage.expectPasswordMasked();
     },
   );
 
-  test("opens the forgot password page and returns with Cancel",async ({ pageObjects }) => {
+  test("PTR-7 - opens the forgot password page and returns with Cancel",async ({ pageObjects }) => {
       await pageObjects.loginPage.openPasswordReset();
       await pageObjects.loginPage.expectPasswordResetPage();
 
@@ -88,7 +88,7 @@ test.describe("OrangeHRM login page", () => {
     },
   );
 
-  test("treats whitespace-only credentials as required fields",async ({ pageObjects, negativeLoginCases }) => {
+  test("PTR-6 - treats whitespace-only credentials as required fields",async ({ pageObjects, negativeLoginCases }) => {
       const credentials = negativeLoginCases.whitespaceOnly;
       await pageObjects.loginPage.enterUsername(credentials.username);
       await pageObjects.loginPage.enterPassword(credentials.password);

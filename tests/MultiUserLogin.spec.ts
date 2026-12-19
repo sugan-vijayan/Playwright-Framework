@@ -18,6 +18,16 @@ for (const user of users) {
 
   // Each JSON record registers a separate test case.
   test(`${user.id}: ${expectedResult} login for ${user.role}`, async ({ page }, testInfo) => {
+    if (!user.expectedLogin) {
+    /*   // test.fail(true, "This test is expected to fail");
+    instead of using test.fail , we used descriptive annotation concept below   
+    */
+      testInfo.annotations.push({
+        type: "expected-rejection",
+        description: "Login should be rejected; the test passes when invalid credentials are shown.",
+      });
+    }
+
     await loginAs(page, user.id, testInfo);
 
     if (user.expectedLogin) {
