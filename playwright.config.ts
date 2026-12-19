@@ -78,8 +78,10 @@ export default defineConfig({
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
+    ['list'],
     ['html', { open: 'never' }],
     ['json', { outputFile: 'test-results/report.json' }],
+    ['junit', { outputFile: 'test-results/junit-results.xml' }],
   ],
   // reporter: 'html',
   // reporter: [['html', { open: 'always' }]],// =Report will open always once test execution completed

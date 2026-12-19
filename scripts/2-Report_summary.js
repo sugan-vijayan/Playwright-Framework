@@ -20,11 +20,17 @@ function buildMarkdownSummary({ cases, environment, runUrl, artifactUrl }) {
     `**Environment:** ${escapeMarkdown(environment)}`,
     `**Total:** ${cases.length} | **Passed:** ${counts.passed || 0} | **Failed:** ${counts.failed || 0} | **Flaky:** ${counts.flaky || 0} | **Skipped:** ${counts.skipped || 0}`,
     '',
-    '| Status | Test case |',
-    '| --- | --- |',
+    '| Status | Test case | Annotation |',
+    '| --- | --- | --- |',
     ...(cases.length
-      ? cases.map((test) => `| ${escapeMarkdown(test.status)} | ${escapeMarkdown(test.title)} |`)
-      : ['| - | No test cases were recorded. |']),
+      ? cases.map((test) => {
+        const annotation = test.annotations
+          .map((item) => item.description || item.type)
+          .filter(Boolean)
+          .join('; ') || '-';
+        return `| ${escapeMarkdown(test.status)} | ${escapeMarkdown(test.title)} | ${escapeMarkdown(annotation)} |`;
+      })
+      : ['| - | No test cases were recorded. | - |']),
   ];
 
   if (runUrl) {
