@@ -92,3 +92,12 @@
 - The workflow uploads the HTML report and JSON results as an artifact.
 - [2-Report_summary.js](./scripts/2-Report_summary.js) writes the environment, test names, statuses, and report links to the GitHub Actions run summary.
 - [1-Report_mail.js](./scripts/1-Report_mail.js) contains the Microsoft Graph email implementation, but its workflow step is commented out. No email is sent by the current workflow.
+
+## Xray Integration
+
+- The GitHub Actions workflow uploads Playwright's JUnit report to Xray Cloud using its REST API v2:
+  - Authentication: `https://xray.cloud.getxray.app/api/v2/authenticate`
+  - JUnit execution import: `https://xray.cloud.getxray.app/api/v2/import/execution/junit`
+- These are shared Xray Cloud API endpoints, not organization-specific URLs. Use the client ID and client secret issued for the target organization's Xray Cloud account. Xray Data Center or Server uses different endpoints; confirm those with the organization.
+- Store `XRAY_CLIENT_ID` and `XRAY_CLIENT_SECRET` as GitHub Actions environment secrets for each environment that runs the workflow. Do not commit the credentials to the repository or paste them into chat.
+- The workflow currently imports results into Test Execution `PTR-5`. The login tests are mapped to their Xray Test issues `PTR-6` through `PTR-17`.

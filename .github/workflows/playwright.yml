@@ -47,6 +47,14 @@ jobs:
       run: npx playwright install --with-deps
     - name: Run Playwright tests
       run: npm run "env:${{ env.test_env }}"
+    - name: Import Playwright results into Xray
+      if: always()
+      env:
+        XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+        XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        XRAY_PROJECT_KEY: PTR
+        XRAY_TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
+      run: node scripts/3-Upload_xray.js
     - uses: actions/upload-artifact@v7
       id: upload-report
       if: ${{ !cancelled() }}
@@ -55,6 +63,7 @@ jobs:
         path: |
           playwright-report/
           test-results/report.json
+          test-results/junit-results.xml
         retention-days: 30
     - name: Add test cases to workflow summary
       if: always()
