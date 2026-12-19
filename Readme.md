@@ -4,6 +4,18 @@ This repository contains a TypeScript Playwright Test framework for OrangeHRM en
 
 The framework currently targets the OrangeHRM demo application. All environment URL files point to the same demo URLs today, but the structure supports separate QA, staging, and production endpoints.
 
+## At a Glance
+
+- **TypeScript + Playwright Test** end-to-end automation framework.
+- **Page Object Model** — specs call page-object methods, not raw locators; shared actions live in `BasePage`.
+- **Environment-driven** — `test_env` selects `qaGe1`, `qaGe2`, `staging`, or `prod` via `environmentConfig/.env.*` files.
+- **Credential-based auth** — secrets stay out of the repo; resolved from environment variables / `.env.local`.
+- **Reused Admin sessions** — `global-setup.ts` saves Playwright storage state so authenticated specs skip repeated logins.
+- **Two test projects** — `chromium` for fresh-context specs, `chromium-authenticated` for storage-state specs (`04`/`05`).
+- **Data-driven tests** — JSON/CSV test data in `TestData/`, loaded through fixtures and `csv-data-loader.ts`.
+- **CI/CD ready** — GitHub Actions workflow with HTML/JSON/JUnit reports, Xray import, and Jira comments.
+- **Multi-user scenarios** — interactive runner (`run-multiuser-scenario.js`) validates accept/reject login matrices.
+
 ## 1. Framework Mental Model
 
 A new engineer should understand the framework as five layers:
