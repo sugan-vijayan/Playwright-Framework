@@ -97,7 +97,7 @@
 
 - The GitHub Actions workflow uploads Playwright's JUnit report to Xray Cloud using its REST API v2:
   - Authentication: `https://xray.cloud.getxray.app/api/v2/authenticate`
-  - JUnit multipart execution import: `https://xray.cloud.getxray.app/api/v2/import/execution/junit/multipart`
+  - JUnit execution import: `https://xray.cloud.getxray.app/api/v2/import/execution/junit`
 - These are shared Xray Cloud API endpoints, not organization-specific URLs. Use the client ID and client secret issued for the target organization's Xray Cloud account. Xray Data Center or Server uses different endpoints; confirm those with the organization.
 - `XRAY_CLIENT_ID` and `XRAY_CLIENT_SECRET` are generated in Xray Cloud's API Key Management (in Jira, open **Settings → Marketplace apps → Xray → API Key Management**). They authenticate with [Xray Cloud](https://getxraydocs.atlassian.net/wiki/display/XRAYCLOUD/) to import JUnit results and update the mapped tests' execution results. The current workflow does not set the Test Environments field.
 - `JIRA_USER_EMAIL` is the email address for the Jira account used by the workflow. `JIRA_API_TOKEN` is generated from [Atlassian API tokens](https://id.atlassian.com/manage-profile/security/api-tokens). Together, they authenticate with the [Jira Cloud REST API v2](https://developer.atlassian.com/cloud/jira/platform/rest/v2/). In this workflow, they are used only to add a comment to the Test Execution; the account needs permission to comment on it.
