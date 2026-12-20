@@ -18,11 +18,9 @@ test.describe("OrangeHRM login page", () => {
     },
   );
 
-  test("PTR-15 - submits valid credentials when Enter is pressed",async ({ pageObjects, validCredentials }) => {
-      await pageObjects.loginPage.enterUsername(validCredentials.username);
+  test("PTR-15 - keeps the password masked by default",async ({ pageObjects, validCredentials }) => {
       await pageObjects.loginPage.enterPassword(validCredentials.password);
-      await pageObjects.loginPage.submitLoginWithEnter();
-      await pageObjects.homePage.expectDashboard();
+      await pageObjects.loginPage.expectPasswordMasked();
     },
   );
 
@@ -73,9 +71,11 @@ test.describe("OrangeHRM login page", () => {
     },
   );
 
-  test("PTR-8 - keeps the password masked by default",async ({ pageObjects, validCredentials }) => {
+  test("PTR-8 - submits valid credentials when Enter is pressed",async ({ pageObjects, validCredentials }) => {
+      await pageObjects.loginPage.enterUsername(validCredentials.username);
       await pageObjects.loginPage.enterPassword(validCredentials.password);
-      await pageObjects.loginPage.expectPasswordMasked();
+      await pageObjects.loginPage.submitLoginWithEnter();
+      await pageObjects.homePage.expectDashboard();
     },
   );
 
