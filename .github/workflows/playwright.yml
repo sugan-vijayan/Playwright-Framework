@@ -27,9 +27,9 @@ jobs:
     timeout-minutes: 60
     runs-on: ubuntu-latest
     environment:
-      name: ${{ github.event.inputs.test_env || 'qaGe2' }}
+      name: ${{ github.event.inputs.test_env || (contains(github.event.pull_request.labels.*.name, 'env:qaGe1') && 'qaGe1') || (contains(github.event.pull_request.labels.*.name, 'env:qaGe2') && 'qaGe2') || (contains(github.event.pull_request.labels.*.name, 'env:staging') && 'staging') || (contains(github.event.pull_request.labels.*.name, 'env:prod') && 'prod') || 'qaGe2' }}
     env:
-      test_env: ${{ github.event.inputs.test_env || 'qaGe2' }}
+      test_env: ${{ github.event.inputs.test_env || (contains(github.event.pull_request.labels.*.name, 'env:qaGe1') && 'qaGe1') || (contains(github.event.pull_request.labels.*.name, 'env:qaGe2') && 'qaGe2') || (contains(github.event.pull_request.labels.*.name, 'env:staging') && 'staging') || (contains(github.event.pull_request.labels.*.name, 'env:prod') && 'prod') || 'qaGe2' }}
       QA_GE1_LOGIN_ADMIN_USERNAME: ${{ secrets.QA_GE1_LOGIN_ADMIN_USERNAME }}
       QA_GE1_LOGIN_ADMIN_PASSWORD: ${{ secrets.QA_GE1_LOGIN_ADMIN_PASSWORD }}
       QA_GE1_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.QA_GE1_LOGIN_DUMMY_USERNAME }}
@@ -43,6 +43,16 @@ jobs:
       PROD_LOGIN_ADMIN_PASSWORD: ${{ secrets.PROD_LOGIN_ADMIN_PASSWORD }}
       PROD_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.PROD_LOGIN_DUMMY_USERNAME }}
     steps:
+    - name: Verify environment label
+      if: >-
+        github.event_name == 'pull_request' &&
+        !contains(github.event.pull_request.labels.*.name, 'env:qaGe1') &&
+        !contains(github.event.pull_request.labels.*.name, 'env:qaGe2') &&
+        !contains(github.event.pull_request.labels.*.name, 'env:staging') &&
+        !contains(github.event.pull_request.labels.*.name, 'env:prod')
+      run: |
+        echo "::error::No env:* label on this PR. Add one of: env:qaGe1, env:qaGe2, env:staging, env:prod"
+        exit 1
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
       with:
