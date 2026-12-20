@@ -108,22 +108,50 @@ jobs:
           test-results/report.json
           test-results/junit-results.xml
         retention-days: 30
+
     - name: Add test cases to workflow summary
       if: always()
       env:
         REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: node scripts/2-Report_summary.js
+
+    - name: Build email report
+      id: email-report
+      if: always()
+      env:
+        REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+        GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: node scripts/1-Report_mail.js
+
+    # - name: Send email
+    #   if: always()
+    #   uses: dawidd6/action-send-mail@v3
+    #   with:
+    #     server_address: smtp.office365.com
+    #     server_port: 587
+    #     secure: false
+    #     username: ${{ secrets.MAIL_USERNAME }}
+    #     password: ${{ secrets.MAIL_PASSWORD }}
+    #     subject: "[${{ steps.email-report.outputs.overall }}] Playwright results - ${{ env.test_env }} - run #${{ github.run_number }}"
+    #     to: ${{ secrets.REPORT_TO_EMAIL }}
+    #     from: Playwright CI <${{ secrets.MAIL_USERNAME }}>
+    #     html_body: file://test-results/email.html
+      
     # Microsoft Graph email can be enabled later by uncommenting this step and
     # configuring the M365_* and REPORT_* repository secrets.
-    # - name: Email Playwright report
-    #   if: always()
-    #   env:
-    #     M365_TENANT_ID: ${{ secrets.M365_TENANT_ID }}
-    #     M365_CLIENT_ID: ${{ secrets.M365_CLIENT_ID }}
-    #     M365_CLIENT_SECRET: ${{ secrets.M365_CLIENT_SECRET }}
-    #     REPORT_FROM_EMAIL: ${{ secrets.REPORT_FROM_EMAIL }}
-    #     REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
-    #     REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
-    #     GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-    #   run: node scripts/1-Report_mail.js
+    - name: Send Email using Microsoft Graph
+      if: always()
+      env:
+        M365_TENANT_ID: ${{ secrets.M365_TENANT_ID }}
+        M365_CLIENT_ID: ${{ secrets.M365_CLIENT_ID }}
+        M365_CLIENT_SECRET: ${{ secrets.M365_CLIENT_SECRET }}
+        REPORT_FROM_EMAIL: ${{ secrets.REPORT_FROM_EMAIL }}
+        REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
+
+        OVERALL: ${{ steps.email-report.outputs.overall }}
+      run: node scripts/5-Send_graph.js
+      # or, to send via the SMTP script instead:      
+      #   REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+      #   GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      # run: node scripts/1-Report_mail.js

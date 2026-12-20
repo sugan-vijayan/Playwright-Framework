@@ -1,5 +1,14 @@
+// Builds the HTML email body from test-results/report.json.
+// Also exports collectTestCases(), which 2-Report_summary.js reuses.
 const fs = require('node:fs/promises');
 const path = require('node:path');
+
+const STATUS_COLOR = {
+  passed: '#2e7d32',
+  failed: '#c62828',
+  flaky: '#ef6c00',
+  skipped: '#757575',
+};
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -12,24 +21,14 @@ function escapeHtml(value) {
 }
 
 function getTestStatus(test) {
-  if (test.status === 'skipped' || test.expectedStatus === 'skipped') {
-    return 'skipped';
-  }
-  if (test.status === 'flaky') {
-    return 'flaky';
-  }
-  if (test.status === 'unexpected') {
-    return 'failed';
-  }
-  if (test.status === 'expected') {
-    return 'passed';
-  }
+  if (test.status === 'skipped' || test.expectedStatus === 'skipped') return 'skipped';
+  if (test.status === 'flaky') return 'flaky';
+  if (test.status === 'unexpected') return 'failed';
+  if (test.status === 'expected') return 'passed';
 
   const results = Array.isArray(test.results) ? test.results : [];
   const lastResult = results[results.length - 1];
-  if (!lastResult) {
-    return 'not run';
-  }
+  if (!lastResult) return 'not run';
   if (
     lastResult.status === 'passed'
     && results.slice(0, -1).some((result) => ['failed', 'timedOut'].includes(result.status))
@@ -66,127 +65,76 @@ function collectTestCases(report) {
   for (const suite of report.suites || []) {
     visitSuite(suite);
   }
-
   return cases;
 }
 
-function buildEmailHtml({ cases, environment, runUrl, artifactUrl }) {
-  const counts = cases.reduce((result, test) => {
-    result[test.status] = (result[test.status] || 0) + 1;
-    return result;
-  }, {});
-  const list = cases.length
-    ? cases.map((test) => {
-      const annotation = test.annotations
-        .map((item) => item.description || item.type)
-        .filter(Boolean)
-        .join('; ');
-      const note = annotation ? `<br><small>Annotation: ${escapeHtml(annotation)}</small>` : '';
-      return `<li><strong>${escapeHtml(test.status)}</strong>: ${escapeHtml(test.title)}${note}</li>`;
-    }).join('')
-    : '<li>No test cases were recorded.</li>';
-  const links = [
-    runUrl && `<p><a href="${escapeHtml(runUrl)}">Open GitHub Actions run</a></p>`,
-    artifactUrl && `<p><a href="${escapeHtml(artifactUrl)}">Download Playwright report artifact</a></p>`,
-  ].filter(Boolean).join('');
-  const summary = ['passed', 'failed', 'flaky', 'skipped', 'not run']
-    .filter((status) => counts[status])
-    .map((status) => `${status}: ${counts[status]}`)
-    .join(' | ') || 'No test cases recorded';
-
-  return [
-    `<h2>Playwright run: ${escapeHtml(environment)}</h2>`,
-    `<p>${escapeHtml(summary)}</p>`,
-    '<h3>Test cases</h3>',
-    `<ul>${list}</ul>`,
-    links,
-  ].join('');
+function getOverallStatus(cases) {
+  return cases.length === 0 || cases.some((test) => test.status === 'failed')
+    ? 'FAILED'
+    : 'PASSED';
 }
 
-async function sendEmail() {
-  const required = [
-    'M365_TENANT_ID',
-    'M365_CLIENT_ID',
-    'M365_CLIENT_SECRET',
-    'REPORT_FROM_EMAIL',
-    'REPORT_TO_EMAIL',
-  ];
-  const missing = required.filter((name) => !process.env[name]);
-  if (missing.length) {
-    throw new Error(`Missing required email configuration: ${missing.join(', ')}`);
+function buildEmailHtml({ cases, environment, runUrl, artifactUrl }) {
+  const count = (status) => cases.filter((test) => test.status === status).length;
+  const overall = getOverallStatus(cases);
+  const cell = 'padding:6px;border:1px solid #ccc';
+
+  const rows = cases.length
+    ? cases.map((test) => `<tr>
+        <td style="${cell}">${escapeHtml(test.title)}</td>
+        <td style="${cell};color:${STATUS_COLOR[test.status] || '#000'}"><b>${escapeHtml(test.status.toUpperCase())}</b></td>
+      </tr>`).join('')
+    : `<tr><td colspan="2" style="${cell}">No test cases were recorded.</td></tr>`;
+
+  const links = [
+    runUrl && `<a href="${escapeHtml(runUrl)}">Open GitHub Actions run</a>`,
+    artifactUrl && `<a href="${escapeHtml(artifactUrl)}">Download Playwright report</a>`,
+  ].filter(Boolean).join('<br>');
+
+  return `
+<h2>Playwright run: ${escapeHtml(environment)} -
+  <span style="color:${overall === 'PASSED' ? STATUS_COLOR.passed : STATUS_COLOR.failed}">${overall}</span></h2>
+<p>Total: ${cases.length} |
+  <b style="color:${STATUS_COLOR.passed}">Passed: ${count('passed')}</b> |
+  <b style="color:${STATUS_COLOR.failed}">Failed: ${count('failed')}</b> |
+  <b style="color:${STATUS_COLOR.flaky}">Flaky: ${count('flaky')}</b> |
+  Skipped: ${count('skipped')}</p>
+<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">
+  <tr style="background:#eee"><th style="${cell}">Test case</th><th style="${cell}">Status</th></tr>
+  ${rows}
+</table>
+<p>${links}</p>`;
+}
+
+async function writeEmailReport() {
+  const dir = path.join(process.cwd(), 'test-results');
+  let cases = [];
+  try {
+    cases = collectTestCases(JSON.parse(await fs.readFile(path.join(dir, 'report.json'), 'utf8')));
+  } catch (error) {
+    console.error(`Could not read report.json: ${error.message}`);
   }
 
-  const reportPath = path.join(process.cwd(), 'test-results', 'report.json');
-  const report = JSON.parse(await fs.readFile(reportPath, 'utf8'));
-  const cases = collectTestCases(report);
-  const tokenResponse = await fetch(
-    `https://login.microsoftonline.com/${encodeURIComponent(process.env.M365_TENANT_ID)}/oauth2/v2.0/token`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: process.env.M365_CLIENT_ID,
-        client_secret: process.env.M365_CLIENT_SECRET,
-        scope: 'https://graph.microsoft.com/.default',
-        grant_type: 'client_credentials',
-      }),
-    },
-  );
-  if (!tokenResponse.ok) {
-    throw new Error(`Microsoft identity token request failed with HTTP ${tokenResponse.status}.`);
-  }
-  const { access_token: accessToken } = await tokenResponse.json();
-  if (!accessToken) {
-    throw new Error('Microsoft identity response did not contain an access token.');
-  }
+  const overall = getOverallStatus(cases);
+  const html = buildEmailHtml({
+    cases,
+    environment: process.env.test_env || 'unknown',
+    runUrl: process.env.GITHUB_RUN_URL,
+    artifactUrl: process.env.REPORT_ARTIFACT_URL,
+  });
 
-  const runNumber = process.env.GITHUB_RUN_NUMBER || 'unknown';
-  const environment = process.env.test_env || 'unknown';
-  const message = {
-    message: {
-      subject: `Playwright results - ${environment} - run #${runNumber}`,
-      body: {
-        contentType: 'HTML',
-        content: buildEmailHtml({
-          cases,
-          environment,
-          runUrl: process.env.GITHUB_RUN_URL,
-          artifactUrl: process.env.REPORT_ARTIFACT_URL,
-        }),
-      },
-      toRecipients: process.env.REPORT_TO_EMAIL.split(/[;,]/)
-        .map((address) => address.trim())
-        .filter(Boolean)
-        .map((address) => ({ emailAddress: { address } })),
-    },
-    saveToSentItems: false,
-  };
-  if (message.message.toRecipients.length === 0) {
-    throw new Error('REPORT_TO_EMAIL must contain at least one recipient address.');
+  await fs.writeFile(path.join(dir, 'email.html'), html, 'utf8');
+  if (process.env.GITHUB_OUTPUT) {
+    await fs.appendFile(process.env.GITHUB_OUTPUT, `overall=${overall}\n`, 'utf8');
   }
-
-  const mailResponse = await fetch(
-    `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(process.env.REPORT_FROM_EMAIL)}/sendMail`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(message),
-    },
-  );
-  if (!mailResponse.ok) {
-    throw new Error(`Microsoft Graph sendMail failed with HTTP ${mailResponse.status}.`);
-  }
-  console.log(`Playwright report email sent for ${environment}, run #${runNumber}.`);
+  console.log(`Email body written to test-results/email.html. Overall: ${overall}`);
 }
 
 if (require.main === module) {
-  sendEmail().catch((error) => {
+  writeEmailReport().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
   });
 }
 
-module.exports = { buildEmailHtml, collectTestCases };
+module.exports = { collectTestCases, buildEmailHtml, getOverallStatus };
