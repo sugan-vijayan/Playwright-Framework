@@ -10,10 +10,10 @@ function escapeMarkdown(value) {
     .replace(/`/g, '\\`');
 }
 
-function buildMarkdownSummary({ cases, environment, runUrl, artifactUrl }) {
+function buildMarkdownSummary({ cases, environment, runUrl, artifactUrl, organisation = 'VSTechno' }) {
   const count = (status) => cases.filter((test) => test.status === status).length;
   const lines = [
-    `# Playwright test summary - ${getOverallStatus(cases)}`,
+    `# ${organisation} - Playwright test summary - ${getOverallStatus(cases)}`,
     '',
     `**Environment:** ${escapeMarkdown(environment)}`,
     `**Total:** ${cases.length} | **Passed:** ${count('passed')} | **Failed:** ${count('failed')} | **Flaky:** ${count('flaky')} | **Skipped:** ${count('skipped')}`,
@@ -42,6 +42,7 @@ async function writeSummary() {
   const summary = buildMarkdownSummary({
     cases,
     environment: process.env.test_env || 'unknown',
+    organisation: process.env.ORG_NAME || 'VSTechno',
     runUrl: process.env.GITHUB_RUN_URL,
     artifactUrl: process.env.REPORT_ARTIFACT_URL,
   });
