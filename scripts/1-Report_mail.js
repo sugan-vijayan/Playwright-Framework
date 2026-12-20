@@ -74,7 +74,7 @@ function getOverallStatus(cases) {
     : 'PASSED';
 }
 
-function buildEmailHtml({ cases, environment, runUrl, artifactUrl, organisation = 'VSTechno' }) {
+function buildEmailHtml({ cases, environment, runUrl, artifactUrl, organisation = 'Plawright E2E Framework : Sugan' }) {
   const count = (status) => cases.filter((test) => test.status === status).length;
   const overall = getOverallStatus(cases);
   const cell = 'padding:6px;border:1px solid #ccc';
@@ -121,7 +121,7 @@ async function writeEmailReport() {
   const html = buildEmailHtml({
     cases,
     environment: process.env.test_env || 'unknown',
-    organisation: process.env.ORG_NAME || 'VSTechno',
+    organisation: process.env.ORG_NAME || 'Plawright E2E Framework : Sugan',
     runUrl: process.env.GITHUB_RUN_URL,
     artifactUrl: process.env.REPORT_ARTIFACT_URL,
   });
