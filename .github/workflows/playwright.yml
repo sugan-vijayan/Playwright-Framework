@@ -16,6 +16,12 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+
+# Least privilege: this workflow only reads the repo (checkout).
+# Xray/Jira steps use their own secrets, not GITHUB_TOKEN.
+permissions:
+  contents: read
+
 jobs:
   test:
     timeout-minutes: 60
@@ -76,7 +82,7 @@ jobs:
     - name: Add run history comment to Xray
       if: ${{ always() && steps.xray-import.outcome == 'success' }}
       env:
-        JIRA_BASE_URL: https://suganth456.atlassian.net
+        JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
         JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
         JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
         TEST_ENV: ${{ env.test_env }}
