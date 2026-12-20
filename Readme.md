@@ -148,7 +148,7 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 
 ### Page Object Model layer
 
-- `pages/basePage.ts` — Shared browser actions and assertions used by all page objects: navigation, fill, click, select, visibility, URL/title checks, attributes, and counts.
+- `pages/00-basePage.ts` — Shared browser actions and assertions used by all page objects: navigation, fill, click, select, visibility, URL/title checks, attributes, and counts.
   - Why: keeps Playwright actions/assertions consistent and reduces duplicated code across page objects.
   - Used by: `LoginPage`, `HomePage`, and `AdminPage`.
 - `pages/loginPage.ts` — Login-page locators and high-level methods for login, Enter submission, validation errors, password masking, and forgot-password navigation.

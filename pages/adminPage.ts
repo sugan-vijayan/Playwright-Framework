@@ -1,4 +1,4 @@
-import { BasePage } from "./basePage";
+import { BasePage } from "./00-basePage";
 
 export class AdminPage extends BasePage {
   private readonly usernameFilter = this.Page.locator(

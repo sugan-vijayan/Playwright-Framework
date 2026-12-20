@@ -1,4 +1,4 @@
-import { BasePage } from "./basePage";
+import { BasePage } from "./00-basePage";
 import ENVs from "../Utlity-Helpers/env";
 
 export class HomePage extends BasePage {
