@@ -47,7 +47,7 @@ export default defineConfig({
 
   globalSetup: [
     path.resolve(__dirname, 'Utlity-Helpers/global-setup.ts')
-    // ,path.resolve(__dirname, 'Utlity-Helpers/global-setup.ts') //can include multiple file, if any dependecies just declare that in an spcific order how want to execute
+    // ,path.resolve(__dirname, 'Utlity-Helpers/global-setup.ts') //can include multiple global setupfile, if any dependecies just declare that in an spcific order how want to execute
 
   ],
 
@@ -74,7 +74,7 @@ export default defineConfig({
   retryStrategy: 'deferred',
 
   /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
+  workers: process.env.CI ? 2 : undefined,
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
@@ -94,6 +94,7 @@ export default defineConfig({
   use: {
 
     permissions: [],// empty array = explicitly no permissions granted for native browser dialogbox
+    navigationTimeout: 60*1000,
     // ignoreHTTPSErrors: true,//ignore HTTPS errors
     // browserName:"chromium",
 
@@ -118,9 +119,9 @@ export default defineConfig({
 
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
+    trace: 'on',
   },
-  // trace: 'retain-on-failure', // trace: 'on', // trace: 'off',
+  // trace: 'retain-on-failure', // trace: 'on', // trace: 'off', //'on-first-retry'
 
 
   // navigationTimeout: 120 * 1000,// this is for navigation actions like page.goto()

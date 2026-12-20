@@ -10,3 +10,6 @@ node_modules/
 # Local credentials are loaded after the selected environment file.
 /environmentConfig/.env.local
 /environmentConfig/.env.*.local
+
+# Local-only AI/MCP tooling artifacts (console logs, page snapshots)
+/.playwright-mcp/

@@ -39,3 +39,55 @@ for (const user of users) {
     }
   });
 }
+
+/*
+ * ──────────────────────────────────────────────────────────────────────────
+ * BULLETIN — How this spec works (SCE1: multi-user login matrix)
+ * ──────────────────────────────────────────────────────────────────────────
+ *
+ * WHAT
+ *  - Generates ONE Playwright test per user record in
+ *    multi-user-credentials.json — ALL users, every run.
+ *  - Unlike MultiUserWorkflow.spec.ts there is NO runtime selection:
+ *    no WORKFLOW_USERS env var, no filtering. The JSON file IS the test list.
+ *
+ * WHY
+ *  - Credential-matrix testing: every user in the JSON gets a real UI login
+ *    attempt, proving both valid AND invalid credentials behave correctly.
+ *  - Runs at COLLECTION time (top-level for loop + test() calls) — Playwright
+ *    registers N tests before any browser opens. The async callback bodies
+ *    run later in the RUN phase.
+ *
+ * HOW — STEP BY STEP
+ *  1. GUARD: if the JSON has zero users → throw immediately (fail fast).
+ *  2. LOOP: for each user record, build expectedResult = "accepts" or
+ *     "rejects" from user.expectedLogin (plain if/else — beginner style).
+ *  3. REGISTER: test(`${user.id}: ...`) creates one named test per user.
+ *  4. INSIDE EACH TEST:
+ *     - if expectedLogin === false (!user.expectedLogin): push an
+ *       "expected-rejection" annotation onto testInfo — shows in HTML/JUnit
+ *       reports WHY the test expects failure. (Comment notes test.fail()
+ *       was considered but annotation was chosen instead — test.fail would
+ *       mark the test as "failed as expected" rather than a clean pass.)
+ *     - loginAs(page, user.id, testInfo) → real UI login; credentials come
+ *       from env vars via auth-helpers (JSON only stores var NAMES).
+ *     - expectedLogin === true  → assert /dashboard\/index/ URL + "Dashboard"
+ *       heading → PASS = login accepted
+ *     - expectedLogin === false → assert "Invalid credentials" text visible
+ *       AND URL still matches /auth\/login → PASS = login correctly rejected
+ *
+ * KEY CONCEPTS
+ *  - /dashboard\/index/ and /auth\/login/ are REGEX patterns — \/ is an
+ *    escaped forward slash inside the /.../ literal.
+ *  - !user.expectedLogin = logical NOT → true when expectedLogin is false.
+ *  - expectedLogin comes from the JSON record — it declares what the CORRECT
+ *    outcome is, so the test asserts that outcome either way.
+ *  - Uses base `test` + real loginAs() (NOT storageState) because this spec
+ *    IS the login test — it must exercise the login UI for every user.
+ *
+ * DIFFERENCE vs MultiUserWorkflow.spec.ts
+ *  - This spec: ALL JSON users, every run, one test each.
+ *  - Workflow spec: only users chosen via WORKFLOW_USERS env var.
+ *  - Both share the same accept/reject assertion logic.
+ * ──────────────────────────────────────────────────────────────────────────
+ */

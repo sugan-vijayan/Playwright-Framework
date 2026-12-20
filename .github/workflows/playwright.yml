@@ -16,6 +16,12 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+
+# Least privilege: this workflow only reads the repo (checkout).
+# Xray/Jira steps use their own secrets, not GITHUB_TOKEN.
+permissions:
+  contents: read
+
 jobs:
   test:
     timeout-minutes: 60
@@ -47,7 +53,23 @@ jobs:
       run: npx playwright install --with-deps
     - name: Run Playwright tests
       id: playwright-tests
-      run: npm run "env:${{ env.test_env }}"
+      env:
+        TEST_ENV: ${{ env.test_env }}
+      run: |
+        if npm run "env:$TEST_ENV"; then
+          :
+        else
+          status=$?
+          message="Playwright failed in '$TEST_ENV'. Check this step's logs for configuration, global setup, or test failure details."
+          echo "::error title=Playwright run failed::$message"
+          {
+            echo "## Playwright run failed"
+            echo
+            echo "- Environment: \`$TEST_ENV\`"
+            echo "- See the test step logs for the configuration, global setup, or test error."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+        fi
     - name: Import Playwright results into Xray
       id: xray-import
       if: always()
@@ -60,7 +82,7 @@ jobs:
     - name: Add run history comment to Xray
       if: ${{ always() && steps.xray-import.outcome == 'success' }}
       env:
-        JIRA_BASE_URL: https://suganth456.atlassian.net
+        JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
         JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
         JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
         TEST_ENV: ${{ env.test_env }}
@@ -86,15 +108,63 @@ jobs:
           test-results/report.json
           test-results/junit-results.xml
         retention-days: 30
+
     - name: Add test cases to workflow summary
       if: always()
       env:
         REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: node scripts/2-Report_summary.js
-    # Microsoft Graph email can be enabled later by uncommenting this step and
-    # configuring the M365_* and REPORT_* repository secrets.
-    # - name: Email Playwright report
+
+    - name: Build email report
+      id: email-report
+      if: always()
+      env:
+        REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+        GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: node scripts/1-Report_mail.js
+
+    # ACTIVE: Gmail SMTP (needs secrets MAIL_USERNAME, MAIL_PASSWORD = Gmail app password, REPORT_TO_EMAIL)
+    - name: Send email
+      if: always()
+      uses: dawidd6/action-send-mail@v3
+      with:
+        server_address: smtp.gmail.com
+        server_port: 465
+        secure: true
+        username: ${{ secrets.MAIL_USERNAME }}
+        password: ${{ secrets.MAIL_PASSWORD }}
+        subject: "[${{ steps.email-report.outputs.overall }}] Playwright results - ${{ env.test_env }} - run #${{ github.run_number }}"
+        to: ${{ secrets.REPORT_TO_EMAIL }}
+        from: Playwright CI <${{ secrets.MAIL_USERNAME }}>
+        html_body: file://test-results/email.html
+
+    # ------------------------------------------------------------------
+    # FUTURE OPTION 1: Outlook / Microsoft 365 SMTP
+    # To use: comment out the Gmail "Send email" step above, then uncomment this.
+    # Note: Microsoft is retiring SMTP password login (starting around end of Jan 2027).
+    # ------------------------------------------------------------------
+    # - name: Send email
+    #   if: always()
+    #   uses: dawidd6/action-send-mail@v3
+    #   with:
+    #     server_address: smtp.office365.com
+    #     server_port: 587
+    #     secure: false
+    #     username: ${{ secrets.MAIL_USERNAME }}
+    #     password: ${{ secrets.MAIL_PASSWORD }}
+    #     subject: "[${{ steps.email-report.outputs.overall }}] Playwright results - ${{ env.test_env }} - run #${{ github.run_number }}"
+    #     to: ${{ secrets.REPORT_TO_EMAIL }}
+    #     from: Playwright CI <${{ secrets.MAIL_USERNAME }}>
+    #     html_body: file://test-results/email.html
+
+    # ------------------------------------------------------------------
+    # FUTURE OPTION 2: Microsoft Graph (OAuth) - recommended for a company tenant
+    # To use: comment out the Gmail "Send email" step above, then uncomment this.
+    # Needs secrets: M365_TENANT_ID, M365_CLIENT_ID, M365_CLIENT_SECRET,
+    # REPORT_FROM_EMAIL, REPORT_TO_EMAIL. Uses scripts/5-Send_graph.js.
+    # ------------------------------------------------------------------
+    # - name: Send Email using Microsoft Graph
     #   if: always()
     #   env:
     #     M365_TENANT_ID: ${{ secrets.M365_TENANT_ID }}
@@ -102,6 +172,13 @@ jobs:
     #     M365_CLIENT_SECRET: ${{ secrets.M365_CLIENT_SECRET }}
     #     REPORT_FROM_EMAIL: ${{ secrets.REPORT_FROM_EMAIL }}
     #     REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
-    #     REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
-    #     GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-    #   run: node scripts/1-Report_mail.js
+    #     OVERALL: ${{ steps.email-report.outputs.overall }}
+    #   run: node scripts/5-Send_graph.js
+
+    # ------------------------------------------------------------------
+    # OLD NOTE (kept for reference, outdated): 1-Report_mail.js used to send mail
+    # itself via Graph. It now only builds test-results/email.html, so use
+    # scripts/5-Send_graph.js (Option 2 above) to send.
+    #   REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+    #   GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    # run: node scripts/1-Report_mail.js

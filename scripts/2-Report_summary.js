@@ -1,6 +1,7 @@
+// Adds the test-case table to the GitHub Actions run "Summary" page.
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { collectTestCases } = require('./1-Report_mail');
+const { collectTestCases, getOverallStatus } = require('./1-Report_mail');
 
 function escapeMarkdown(value) {
   return String(value)
@@ -9,36 +10,23 @@ function escapeMarkdown(value) {
     .replace(/`/g, '\\`');
 }
 
-function buildMarkdownSummary({ cases, environment, runUrl, artifactUrl }) {
-  const counts = cases.reduce((result, test) => {
-    result[test.status] = (result[test.status] || 0) + 1;
-    return result;
-  }, {});
+function buildMarkdownSummary({ cases, environment, runUrl, artifactUrl, organisation = 'Plawright E2E Framework : Sugan' }) {
+  const count = (status) => cases.filter((test) => test.status === status).length;
   const lines = [
-    '# Playwright test summary',
+    `# ${organisation} - Playwright test summary - ${getOverallStatus(cases)}`,
     '',
     `**Environment:** ${escapeMarkdown(environment)}`,
-    `**Total:** ${cases.length} | **Passed:** ${counts.passed || 0} | **Failed:** ${counts.failed || 0} | **Flaky:** ${counts.flaky || 0} | **Skipped:** ${counts.skipped || 0}`,
+    `**Total:** ${cases.length} | **Passed:** ${count('passed')} | **Failed:** ${count('failed')} | **Flaky:** ${count('flaky')} | **Skipped:** ${count('skipped')}`,
     '',
-    '| Status | Test case | Annotation |',
-    '| --- | --- | --- |',
+    '| Status | Test case |',
+    '| --- | --- |',
     ...(cases.length
-      ? cases.map((test) => {
-        const annotation = test.annotations
-          .map((item) => item.description || item.type)
-          .filter(Boolean)
-          .join('; ') || '-';
-        return `| ${escapeMarkdown(test.status)} | ${escapeMarkdown(test.title)} | ${escapeMarkdown(annotation)} |`;
-      })
-      : ['| - | No test cases were recorded. | - |']),
+      ? cases.map((test) => `| ${escapeMarkdown(test.status)} | ${escapeMarkdown(test.title)} |`)
+      : ['| - | No test cases were recorded. |']),
   ];
 
-  if (runUrl) {
-    lines.push('', `[Open GitHub Actions run](${runUrl})`);
-  }
-  if (artifactUrl) {
-    lines.push('', `[Download Playwright report artifact](${artifactUrl})`);
-  }
+  if (runUrl) lines.push('', `[Open GitHub Actions run](${runUrl})`);
+  if (artifactUrl) lines.push('', `[Download Playwright report artifact](${artifactUrl})`);
 
   return `${lines.join('\n')}\n`;
 }
@@ -50,11 +38,11 @@ async function writeSummary() {
   }
 
   const reportPath = path.join(process.cwd(), 'test-results', 'report.json');
-  const report = JSON.parse(await fs.readFile(reportPath, 'utf8'));
-  const cases = collectTestCases(report);
+  const cases = collectTestCases(JSON.parse(await fs.readFile(reportPath, 'utf8')));
   const summary = buildMarkdownSummary({
     cases,
     environment: process.env.test_env || 'unknown',
+    organisation: process.env.ORG_NAME || 'Plawright E2E Framework : Sugan',
     runUrl: process.env.GITHUB_RUN_URL,
     artifactUrl: process.env.REPORT_ARTIFACT_URL,
   });
