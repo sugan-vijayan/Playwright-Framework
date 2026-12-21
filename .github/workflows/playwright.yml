@@ -114,10 +114,25 @@ jobs:
       run: |
         # Same "npm run env:<name>" as before, plus the shard and the blob reporter.
         # "list,blob" = readable progress in the log + raw results for the merge job.
-        if npm run "env:$TEST_ENV" -- --shard="$SHARD" --reporter=list,blob; then
-          :
-        else
-          status=$?
+        # If global setup fails (site timeout, no tests ran) it is retried up to 3 times.
+        # Real test failures are NOT retried here (Playwright's own retries handle those).
+        attempt=1
+        max_attempts=3
+        log="${RUNNER_TEMP:-/tmp}/shard-run.log"
+        while true; do
+          set +e
+          npm run "env:$TEST_ENV" -- --shard="$SHARD" --reporter=list,blob 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 0 ]; then
+            break
+          fi
+          if grep -q "Global setup failed" "$log" && [ "$attempt" -lt "$max_attempts" ]; then
+            echo "::warning title=Global setup failed::Shard $SHARD attempt $attempt of $max_attempts failed in global setup. Retrying in 20 seconds."
+            attempt=$((attempt + 1))
+            sleep 20
+            continue
+          fi
           message="Playwright failed in '$TEST_ENV' (shard $SHARD). Check this step's logs for configuration, global setup, or test failure details."
           echo "::error title=Playwright run failed::$message"
           {
@@ -127,7 +142,7 @@ jobs:
             echo "- See the test step logs for the configuration, global setup, or test error."
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
-        fi
+        done
     - name: Upload blob report
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v4
@@ -215,6 +230,7 @@ jobs:
     - name: Add test cases to workflow summary
       if: always()
       env:
+        TEST_JOB_RESULT: ${{ needs.test.result }}
         REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: node scripts/2-Report_summary.js
@@ -223,6 +239,7 @@ jobs:
       id: email-report
       if: always()
       env:
+        TEST_JOB_RESULT: ${{ needs.test.result }}
         REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: node scripts/1-Report_mail.js
