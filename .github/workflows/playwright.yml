@@ -12,8 +12,8 @@ on:
           - staging
           - prod
         default: qaGe2
-  push:
-    branches: [main, master]
+  #push:
+   # branches: [main, master]
   pull_request:
     branches: [main, master]
 
@@ -28,7 +28,6 @@ jobs:
   #   manual run     -> environment chosen in "Run workflow"
   #   pull request   -> label env:qaGe1 | env:qaGe2 | env:staging | env:prod
   #                     (fails with a clear message if missing or more than one)
-  #   push           -> qaGe2
   # ------------------------------------------------------------------
   resolve-env:
     runs-on: ubuntu-latest
@@ -57,8 +56,6 @@ jobs:
               exit 1
             fi
             selected="$matches"
-          else
-            selected="qaGe2"
           fi
           if ! echo " $allowed " | grep -q " $selected "; then
             echo "::error title=Unknown environment::'$selected' is not one of: $allowed"
@@ -302,3 +299,27 @@ jobs:
     #   REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
     #   GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     # run: node scripts/1-Report_mail.js
+
+  # ------------------------------------------------------------------
+  # JOB 4: Gate for branch protection - simple single status check
+  # This job runs after all tests are done and provides a single check name
+  # for branch protection rules instead of requiring all individual shards..
+  # ------------------------------------------------------------------
+  test-gate:
+    name: test-gate
+    needs: [resolve-env, test, report]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ needs.resolve-env.outputs.test_env }}
+    steps:
+      - name: All tests completed
+        run: |
+          echo "Test environment: ${{ needs.resolve-env.outputs.test_env }}"
+          echo "Test result: ${{ needs.test.result }}"
+          echo "Report result: ${{ needs.report.result }}"
+          if [ "${{ needs.test.result }}" != "success" ]; then
+            echo "::error::Tests failed - cannot merge"
+            exit 1
+          fi
+          echo "All tests passed"
