@@ -303,7 +303,7 @@ jobs:
   # ------------------------------------------------------------------
   # JOB 4: Gate for branch protection - simple single status check
   # This job runs after all tests are done and provides a single check name
-  # for branch protection rules instead of requiring all individual shards.
+  # for branch protection rules instead of requiring all individual shards..
   # ------------------------------------------------------------------
   test-gate:
     name: test-gate
