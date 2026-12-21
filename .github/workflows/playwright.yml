@@ -16,14 +16,20 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+
+# Least privilege: this workflow only reads the repo (checkout).
+# Xray/Jira steps use their own secrets, not GITHUB_TOKEN.
+permissions:
+  contents: read
+
 jobs:
   test:
     timeout-minutes: 60
     runs-on: ubuntu-latest
     environment:
-      name: ${{ github.event.inputs.test_env || 'qaGe2' }}
+      name: ${{ github.event.inputs.test_env || (contains(github.event.pull_request.labels.*.name, 'env:qaGe1') && 'qaGe1') || (contains(github.event.pull_request.labels.*.name, 'env:qaGe2') && 'qaGe2') || (contains(github.event.pull_request.labels.*.name, 'env:staging') && 'staging') || (contains(github.event.pull_request.labels.*.name, 'env:prod') && 'prod') || 'qaGe2' }}
     env:
-      test_env: ${{ github.event.inputs.test_env || 'qaGe2' }}
+      test_env: ${{ github.event.inputs.test_env || (contains(github.event.pull_request.labels.*.name, 'env:qaGe1') && 'qaGe1') || (contains(github.event.pull_request.labels.*.name, 'env:qaGe2') && 'qaGe2') || (contains(github.event.pull_request.labels.*.name, 'env:staging') && 'staging') || (contains(github.event.pull_request.labels.*.name, 'env:prod') && 'prod') || 'qaGe2' }}
       QA_GE1_LOGIN_ADMIN_USERNAME: ${{ secrets.QA_GE1_LOGIN_ADMIN_USERNAME }}
       QA_GE1_LOGIN_ADMIN_PASSWORD: ${{ secrets.QA_GE1_LOGIN_ADMIN_PASSWORD }}
       QA_GE1_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.QA_GE1_LOGIN_DUMMY_USERNAME }}
@@ -37,8 +43,18 @@ jobs:
       PROD_LOGIN_ADMIN_PASSWORD: ${{ secrets.PROD_LOGIN_ADMIN_PASSWORD }}
       PROD_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.PROD_LOGIN_DUMMY_USERNAME }}
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
+    - name: Verify environment label
+      if: >-
+        github.event_name == 'pull_request' &&
+        !contains(github.event.pull_request.labels.*.name, 'env:qaGe1') &&
+        !contains(github.event.pull_request.labels.*.name, 'env:qaGe2') &&
+        !contains(github.event.pull_request.labels.*.name, 'env:staging') &&
+        !contains(github.event.pull_request.labels.*.name, 'env:prod')
+      run: |
+        echo "::error::No env:* label on this PR. Add one of: env:qaGe1, env:qaGe2, env:staging, env:prod"
+        exit 1
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
       with:
         node-version: lts/*
     - name: Install dependencies
@@ -46,10 +62,133 @@ jobs:
     - name: Install Playwright Browsers
       run: npx playwright install --with-deps
     - name: Run Playwright tests
-      run: npx playwright test
-    - uses: actions/upload-artifact@v4
+      id: playwright-tests
+      env:
+        TEST_ENV: ${{ env.test_env }}
+      run: |
+        if npm run "env:$TEST_ENV"; then
+          :
+        else
+          status=$?
+          message="Playwright failed in '$TEST_ENV'. Check this step's logs for configuration, global setup, or test failure details."
+          echo "::error title=Playwright run failed::$message"
+          {
+            echo "## Playwright run failed"
+            echo
+            echo "- Environment: \`$TEST_ENV\`"
+            echo "- See the test step logs for the configuration, global setup, or test error."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+        fi
+    - name: Import Playwright results into Xray
+      id: xray-import
+      if: always()
+      env:
+        XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+        XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        XRAY_PROJECT_KEY: PTR
+        XRAY_TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
+      run: node scripts/3-Upload_xray.js
+    - name: Add run history comment to Xray
+      if: ${{ always() && steps.xray-import.outcome == 'success' }}
+      env:
+        JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
+        JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+        JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        TEST_ENV: ${{ env.test_env }}
+        TEST_RESULT: ${{ steps.playwright-tests.outcome }}
+        TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        comment="$(printf 'Playwright CI run\nEnvironment: %s\nResult: %s\nTime: %s\nGitHub run: %s' \
+          "$TEST_ENV" "$TEST_RESULT" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$RUN_URL")"
+        payload="$(jq -n --arg body "$comment" '{body: $body}')"
+        curl --fail-with-body --silent --show-error \
+          --user "$JIRA_USER_EMAIL:$JIRA_API_TOKEN" \
+          --header "Content-Type: application/json" \
+          --data "$payload" \
+          "$JIRA_BASE_URL/rest/api/2/issue/$TEST_EXECUTION_KEY/comment"
+    - uses: actions/upload-artifact@v7
+      id: upload-report
       if: ${{ !cancelled() }}
       with:
         name: playwright-report
-        path: playwright-report/
+        path: |
+          playwright-report/
+          test-results/report.json
+          test-results/junit-results.xml
         retention-days: 30
+
+    - name: Add test cases to workflow summary
+      if: always()
+      env:
+        REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+        GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: node scripts/2-Report_summary.js
+
+    - name: Build email report
+      id: email-report
+      if: always()
+      env:
+        REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+        GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: node scripts/1-Report_mail.js
+
+    # ACTIVE: Gmail SMTP (needs secrets MAIL_USERNAME, MAIL_PASSWORD = Gmail app password, REPORT_TO_EMAIL)
+    - name: Send email
+      if: always()
+      uses: dawidd6/action-send-mail@v3
+      with:
+        server_address: smtp.gmail.com
+        server_port: 465
+        secure: true
+        username: ${{ secrets.MAIL_USERNAME }}
+        password: ${{ secrets.MAIL_PASSWORD }}
+        subject: "[${{ steps.email-report.outputs.overall }}] Playwright results - ${{ env.test_env }} - run #${{ github.run_number }}"
+        to: ${{ secrets.REPORT_TO_EMAIL }}
+        from: Playwright CI <${{ secrets.MAIL_USERNAME }}>
+        html_body: file://test-results/email.html
+
+    # ------------------------------------------------------------------
+    # FUTURE OPTION 1: Outlook / Microsoft 365 SMTP
+    # To use: comment out the Gmail "Send email" step above, then uncomment this.
+    # Note: Microsoft is retiring SMTP password login (starting around end of Jan 2027).
+    # ------------------------------------------------------------------
+    # - name: Send email
+    #   if: always()
+    #   uses: dawidd6/action-send-mail@v3
+    #   with:
+    #     server_address: smtp.office365.com
+    #     server_port: 587
+    #     secure: false
+    #     username: ${{ secrets.MAIL_USERNAME }}
+    #     password: ${{ secrets.MAIL_PASSWORD }}
+    #     subject: "[${{ steps.email-report.outputs.overall }}] Playwright results - ${{ env.test_env }} - run #${{ github.run_number }}"
+    #     to: ${{ secrets.REPORT_TO_EMAIL }}
+    #     from: Playwright CI <${{ secrets.MAIL_USERNAME }}>
+    #     html_body: file://test-results/email.html
+
+    # ------------------------------------------------------------------
+    # FUTURE OPTION 2: Microsoft Graph (OAuth) - recommended for a company tenant
+    # To use: comment out the Gmail "Send email" step above, then uncomment this.
+    # Needs secrets: M365_TENANT_ID, M365_CLIENT_ID, M365_CLIENT_SECRET,
+    # REPORT_FROM_EMAIL, REPORT_TO_EMAIL. Uses scripts/5-Send_graph.js.
+    # ------------------------------------------------------------------
+    # - name: Send Email using Microsoft Graph
+    #   if: always()
+    #   env:
+    #     M365_TENANT_ID: ${{ secrets.M365_TENANT_ID }}
+    #     M365_CLIENT_ID: ${{ secrets.M365_CLIENT_ID }}
+    #     M365_CLIENT_SECRET: ${{ secrets.M365_CLIENT_SECRET }}
+    #     REPORT_FROM_EMAIL: ${{ secrets.REPORT_FROM_EMAIL }}
+    #     REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
+    #     OVERALL: ${{ steps.email-report.outputs.overall }}
+    #   run: node scripts/5-Send_graph.js
+
+    # ------------------------------------------------------------------
+    # OLD NOTE (kept for reference, outdated): 1-Report_mail.js used to send mail
+    # itself via Graph. It now only builds test-results/email.html, so use
+    # scripts/5-Send_graph.js (Option 2 above) to send.
+    #   REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+    #   GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    # run: node scripts/1-Report_mail.js
