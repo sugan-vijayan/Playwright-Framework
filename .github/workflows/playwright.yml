@@ -23,13 +23,68 @@ permissions:
   contents: read
 
 jobs:
+  # ------------------------------------------------------------------
+  # JOB 1: decide the environment once, so every job below uses the same one.
+  #   manual run     -> environment chosen in "Run workflow"
+  #   pull request   -> label env:qaGe1 | env:qaGe2 | env:staging | env:prod
+  #                     (fails with a clear message if missing or more than one)
+  #   push           -> qaGe2
+  # ------------------------------------------------------------------
+  resolve-env:
+    runs-on: ubuntu-latest
+    outputs:
+      test_env: ${{ steps.pick.outputs.test_env }}
+    steps:
+      - name: Pick test environment
+        id: pick
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_ENV: ${{ github.event.inputs.test_env }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          allowed="qaGe1 qaGe2 staging prod"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            selected="$INPUT_ENV"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            matches="$(echo "$PR_LABELS" | jq -r '.[] | select(startswith("env:")) | sub("^env:"; "")')"
+            count="$(echo "$matches" | grep -c . || true)"
+            if [ "$count" -eq 0 ]; then
+              echo "::error title=No environment label::Add exactly one label to this PR: env:qaGe1, env:qaGe2, env:staging or env:prod."
+              exit 1
+            fi
+            if [ "$count" -gt 1 ]; then
+              echo "::error title=Multiple environment labels::This PR has $count env:* labels. Keep exactly one."
+              exit 1
+            fi
+            selected="$matches"
+          else
+            selected="qaGe2"
+          fi
+          if ! echo " $allowed " | grep -q " $selected "; then
+            echo "::error title=Unknown environment::'$selected' is not one of: $allowed"
+            exit 1
+          fi
+          echo "Testing environment: $selected"
+          echo "test_env=$selected" >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------
+  # JOB 2: run the tests in 4 parallel shards. Each shard saves a "blob"
+  # report (raw results) that JOB 3 merges. Nothing is sent to Xray here.
+  # ------------------------------------------------------------------
   test:
+    name: Test shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+    needs: resolve-env
     timeout-minutes: 60
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false          # one failing shard must not cancel the others
+      matrix:
+        shardIndex: [1, 2, 3, 4]
+        shardTotal: [4]
     environment:
-      name: ${{ github.event.inputs.test_env || (contains(github.event.pull_request.labels.*.name, 'env:qaGe1') && 'qaGe1') || (contains(github.event.pull_request.labels.*.name, 'env:qaGe2') && 'qaGe2') || (contains(github.event.pull_request.labels.*.name, 'env:staging') && 'staging') || (contains(github.event.pull_request.labels.*.name, 'env:prod') && 'prod') || 'qaGe2' }}
+      name: ${{ needs.resolve-env.outputs.test_env }}
     env:
-      test_env: ${{ github.event.inputs.test_env || (contains(github.event.pull_request.labels.*.name, 'env:qaGe1') && 'qaGe1') || (contains(github.event.pull_request.labels.*.name, 'env:qaGe2') && 'qaGe2') || (contains(github.event.pull_request.labels.*.name, 'env:staging') && 'staging') || (contains(github.event.pull_request.labels.*.name, 'env:prod') && 'prod') || 'qaGe2' }}
+      test_env: ${{ needs.resolve-env.outputs.test_env }}
       QA_GE1_LOGIN_ADMIN_USERNAME: ${{ secrets.QA_GE1_LOGIN_ADMIN_USERNAME }}
       QA_GE1_LOGIN_ADMIN_PASSWORD: ${{ secrets.QA_GE1_LOGIN_ADMIN_PASSWORD }}
       QA_GE1_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.QA_GE1_LOGIN_DUMMY_USERNAME }}
@@ -43,16 +98,6 @@ jobs:
       PROD_LOGIN_ADMIN_PASSWORD: ${{ secrets.PROD_LOGIN_ADMIN_PASSWORD }}
       PROD_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.PROD_LOGIN_DUMMY_USERNAME }}
     steps:
-    - name: Verify environment label
-      if: >-
-        github.event_name == 'pull_request' &&
-        !contains(github.event.pull_request.labels.*.name, 'env:qaGe1') &&
-        !contains(github.event.pull_request.labels.*.name, 'env:qaGe2') &&
-        !contains(github.event.pull_request.labels.*.name, 'env:staging') &&
-        !contains(github.event.pull_request.labels.*.name, 'env:prod')
-      run: |
-        echo "::error::No env:* label on this PR. Add one of: env:qaGe1, env:qaGe2, env:staging, env:prod"
-        exit 1
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
       with:
@@ -61,25 +106,73 @@ jobs:
       run: npm ci
     - name: Install Playwright Browsers
       run: npx playwright install --with-deps
-    - name: Run Playwright tests
+    - name: Run Playwright tests (shard)
       id: playwright-tests
       env:
         TEST_ENV: ${{ env.test_env }}
+        SHARD: ${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
       run: |
-        if npm run "env:$TEST_ENV"; then
+        # Same "npm run env:<name>" as before, plus the shard and the blob reporter.
+        # "list,blob" = readable progress in the log + raw results for the merge job.
+        if npm run "env:$TEST_ENV" -- --shard="$SHARD" --reporter=list,blob; then
           :
         else
           status=$?
-          message="Playwright failed in '$TEST_ENV'. Check this step's logs for configuration, global setup, or test failure details."
+          message="Playwright failed in '$TEST_ENV' (shard $SHARD). Check this step's logs for configuration, global setup, or test failure details."
           echo "::error title=Playwright run failed::$message"
           {
-            echo "## Playwright run failed"
+            echo "## Playwright run failed (shard $SHARD)"
             echo
             echo "- Environment: \`$TEST_ENV\`"
             echo "- See the test step logs for the configuration, global setup, or test error."
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
         fi
+    - name: Upload blob report
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: blob-report-${{ matrix.shardIndex }}
+        path: blob-report/
+        retention-days: 1
+
+  # ------------------------------------------------------------------
+  # JOB 3: merge the 4 shard reports into ONE report, then do everything
+  # that used to run after the tests (Xray, Jira comment, summary, email).
+  # Runs even if some shards failed, so results are always reported.
+  # ------------------------------------------------------------------
+  report:
+    name: Merge reports, Xray and email
+    needs: [resolve-env, test]
+    if: ${{ !cancelled() && needs.resolve-env.result == 'success' }}
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ needs.resolve-env.outputs.test_env }}   # Xray secrets live in the environment
+    env:
+      test_env: ${{ needs.resolve-env.outputs.test_env }}
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
+      with:
+        node-version: lts/*
+    - name: Install dependencies
+      run: npm ci
+    - name: Download blob reports
+      uses: actions/download-artifact@v4
+      with:
+        path: all-blob-reports
+        pattern: blob-report-*
+        merge-multiple: true
+    - name: Merge shard reports (HTML + report.json + junit-results.xml)
+      env:
+        # Where the merged JSON / JUnit files go (same paths as playwright.config.ts).
+        # Both the current (_NAME) and older (_FILE) variable names are set for safety.
+        PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/report.json
+        PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/report.json
+        PLAYWRIGHT_JUNIT_OUTPUT_NAME: test-results/junit-results.xml
+        PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/junit-results.xml
+      run: npx playwright merge-reports --reporter=html,json,junit ./all-blob-reports
     - name: Import Playwright results into Xray
       id: xray-import
       if: always()
@@ -96,7 +189,7 @@ jobs:
         JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
         JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
         TEST_ENV: ${{ env.test_env }}
-        TEST_RESULT: ${{ steps.playwright-tests.outcome }}
+        TEST_RESULT: ${{ needs.test.result }}
         TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
