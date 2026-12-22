@@ -52,6 +52,13 @@ npm run qa:workflow
 - Provide the story content (either from file or paste manually)
 
 **Terminal asks:** `Auto-load analyzer output from file? (yes/no)`
+# if vscode - after selecting the agent, type: "Analyze PTR-30 for environment qaGe2" and press Enter.
+# in devin - type @01-jira-story-analyzer.md and type "Analyze PTR-30 for environment qaGe2."
+# or 
+ Analyze PTR-30 for environment qaGe2.
+ Read .ai-agents/workflow/reports/PTR-30-jira-story.md
+ Save the full report to .ai-agents/workflow/reports/PTR-30-analyzer.md
+
 
 **Option A: Auto-Load (Recommended)**
 - Type: `yes`

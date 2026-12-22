@@ -17,7 +17,7 @@
     "multiuser:qaGe2": "cross-env test_env=qaGe2 node Utlity-Helpers/run-multiuser-scenario.js",
     "multiuser:staging": "cross-env test_env=staging node Utlity-Helpers/run-multiuser-scenario.js",
     "multiuser:prod": "cross-env test_env=prod node Utlity-Helpers/run-multiuser-scenario.js",
-    "qa:workflow": "node .ai-agents/workflow/orchestrator.js  # Run AI QA workflow orchestrator"
+    "qa:workflow": "node --env-file=environmentConfig/.env.local .ai-agents/workflow/orchestrator.js"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
