@@ -13,3 +13,7 @@ node_modules/
 
 # Local-only AI/MCP tooling artifacts (console logs, page snapshots)
 /.playwright-mcp/
+
+# AI QA workflow outputs (generated plans and reports)
+.ai-agents/workflow/plans/
+.ai-agents/workflow/reports/

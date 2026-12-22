@@ -85,3 +85,25 @@ application behavior.
    });
    ```
    </example-generation>
+
+# Additional Rules
+- Follow the framework rules in .ai-agents/framework/copilot-instructions.md.
+- Reuse existing Page Objects and fixtures in the project when they cover the step. Do not create a duplicate.
+- Generate tests ONLY for scenarios that exist in the approved plan. Do not add extra scenarios.
+- Add the scenario ID to the header comment, for example: // scenario: 1.1
+- Every test must assert a business outcome, not only that an element is visible.
+- Never hardcode credentials, personal data or absolute URLs. Use process.env for secrets and the baseURL from the Playwright config for navigation.
+- Do not use waitForTimeout or networkidle.
+- If a step or expected result is ambiguous or missing, stop and report what is unclear instead of guessing.
+- Apply @smoke or @regression tags as specified in the test plan scenario.
+- Test titles must include the Jira/Xray test key (e.g., "PTR-123 - description").
+
+Note on Page Objects: the generator records one test per file while it executes the steps live, so it may not fully reuse your Page Objects. Accept the recorded test first, then refactor it into your Page Objects yourself (or with approved agent edits), and let the reviewer check the result. The generator runs only against the test environment.
+
+# Safety and Permission Rules
+
+See .github/safety-rules.md for the complete safety and permission rules. Key points:
+- Ask for approval before any file creation/modification
+- Never delete files on your own
+- Never guess or invent information
+- Never handle sensitive data (credentials, tokens, personal data)
