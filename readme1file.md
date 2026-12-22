@@ -34,3 +34,19 @@ For speed, tests run in parallel, and I tag them, like smoke and regression. Smo
 If I had to improve something, I'd use API calls for test setup to save time, add API tests so we're not depending only on UI tests, and run smoke tests on more browsers.
 
 Overall, it gave us faster feedback, fewer flaky failures, and clear tracking from requirement to test result. I also reviewed team PRs and helped new people get started with the framework."
+
+
+
+
+# ununinstalled JIRA client from dependencies if need use MCP's to interact jira
+
+## For CLI
+Install CLI - npm install -g @playwright/cli@latest
+Installin Skills -> playwright-cli install --skills ( after insatlling .claude folder created)
+ install this in terminal on project lcoation :  irm https://claude.ai/install.ps1 | iex
+ # : Windows may not know where Claude was installed. Run this, then close and reopen PowerShell:
+ [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";$env:USERPROFILE\.local\bin", "User")
+
+ # then go to project location and run:
+ cd "D:\Playwright Framework\PlawrightFramewWork1"
+claude
