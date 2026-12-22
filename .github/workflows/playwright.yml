@@ -12,6 +12,15 @@ on:
           - staging
           - prod
         default: qaGe2
+      test_tag:
+        description: Test tag filter
+        required: true
+        type: choice
+        options:
+          - all
+          - "@smoke"
+          - "@regression"
+        default: all
   #push:
    # branches: [main, master]
   pull_request:
@@ -33,17 +42,21 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       test_env: ${{ steps.pick.outputs.test_env }}
+      test_tag: ${{ steps.pick.outputs.test_tag }}
     steps:
       - name: Pick test environment
         id: pick
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ENV: ${{ github.event.inputs.test_env }}
+          INPUT_TAG: ${{ github.event.inputs.test_tag }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
           allowed="qaGe1 qaGe2 staging prod"
+          allowed_tags="all @smoke @regression"
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             selected="$INPUT_ENV"
+            selected_tag="$INPUT_TAG"
           elif [ "$EVENT_NAME" = "pull_request" ]; then
             matches="$(echo "$PR_LABELS" | jq -r '.[] | select(startswith("env:")) | sub("^env:"; "")')"
             count="$(echo "$matches" | grep -c . || true)"
@@ -56,13 +69,21 @@ jobs:
               exit 1
             fi
             selected="$matches"
+            # tag:* label picks the grep filter; none means run everything
+            selected_tag="$(echo "$PR_LABELS" | jq -r '.[] | select(startswith("tag:")) | sub("^tag:"; "")' | head -n1)"
+            selected_tag="${selected_tag:-all}"
           fi
           if ! echo " $allowed " | grep -q " $selected "; then
             echo "::error title=Unknown environment::'$selected' is not one of: $allowed"
             exit 1
           fi
-          echo "Testing environment: $selected"
+          if ! echo " $allowed_tags " | grep -q " $selected_tag "; then
+            echo "::error title=Unknown test tag::'$selected_tag' is not one of: $allowed_tags"
+            exit 1
+          fi
+          echo "Testing environment: $selected (tag: $selected_tag)"
           echo "test_env=$selected" >> "$GITHUB_OUTPUT"
+          echo "test_tag=$selected_tag" >> "$GITHUB_OUTPUT"
 
   # ------------------------------------------------------------------
   # JOB 2: run the tests in 4 parallel shards. Each shard saves a "blob"
@@ -82,6 +103,7 @@ jobs:
       name: ${{ needs.resolve-env.outputs.test_env }}
     env:
       test_env: ${{ needs.resolve-env.outputs.test_env }}
+      test_tag: ${{ needs.resolve-env.outputs.test_tag }}
       QA_GE1_LOGIN_ADMIN_USERNAME: ${{ secrets.QA_GE1_LOGIN_ADMIN_USERNAME }}
       QA_GE1_LOGIN_ADMIN_PASSWORD: ${{ secrets.QA_GE1_LOGIN_ADMIN_PASSWORD }}
       QA_GE1_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.QA_GE1_LOGIN_DUMMY_USERNAME }}
@@ -107,10 +129,15 @@ jobs:
       id: playwright-tests
       env:
         TEST_ENV: ${{ env.test_env }}
+        TEST_TAG: ${{ env.test_tag }}
         SHARD: ${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
       run: |
-        # Same "npm run env:<name>" as before, plus the shard and the blob reporter.
-        # "list,blob" = readable progress in the log + raw results for the merge job.
+        # Same "npm run env:<name>" as before, plus the shard, the blob reporter,
+        # and an optional --grep tag filter (all = no filter).
+        grep_arg=""
+        if [ "$TEST_TAG" != "all" ]; then
+          grep_arg="--grep=$TEST_TAG"
+        fi
         # If global setup fails (site timeout, no tests ran) it is retried up to 3 times.
         # Real test failures are NOT retried here (Playwright's own retries handle those).
         attempt=1
@@ -118,7 +145,7 @@ jobs:
         log="${RUNNER_TEMP:-/tmp}/shard-run.log"
         while true; do
           set +e
-          npm run "env:$TEST_ENV" -- --shard="$SHARD" --reporter=list,blob 2>&1 | tee "$log"
+          npm run "env:$TEST_ENV" -- --shard="$SHARD" --reporter=list,blob $grep_arg 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -eq 0 ]; then
