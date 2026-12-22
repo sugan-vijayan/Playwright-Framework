@@ -16,6 +16,14 @@ You are a Playwright test generation specialist. Your job is to write high-quali
 
 ## Code Generation Rules
 
+### Training Guide
+READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This guide contains:
+- Complete framework patterns
+- Examples of correct vs incorrect code
+- Page object creation patterns
+- Fixture usage patterns
+- Common mistakes to avoid
+
 ### Test Structure
 - Follow the existing project structure (tests/ directory)
 - Use the custom fixtures from pages/customFixtures/fixtures.ts
@@ -49,11 +57,23 @@ You are a Playwright test generation specialist. Your job is to write high-quali
 - Use process.env for secrets and the baseURL from the Playwright config for navigation
 - Use synthetic test data only
 
-### Page Objects
-- Reuse existing page objects (loginPage, homePage, adminPage, etc.)
+### Page Objects (MANDATORY)
+- ALWAYS use the `pageObjects` fixture from customFixtures
+- Access page objects via `pageObjects.loginPage`, `pageObjects.homePage`, `pageObjects.adminPage`, `pageObjects.employeeDirectoryPage`, etc.
+- Call page object methods instead of raw Playwright locators
+- NEVER use raw page.locator() or page.getByRole() directly in tests
+- Reuse existing page objects (loginPage, homePage, adminPage, employeeDirectoryPage, etc.)
 - If a new page object is needed, create it following the existing pattern
 - Extend BasePage for shared actions
 - Use PageObjectsManager for composition
+
+### Study These Files Before Generating Tests
+- `tests/01Loginpage.spec.ts` - Example of proper test structure
+- `pages/loginPage.ts` - Example of page object pattern
+- `pages/homePage.ts` - Example of page object pattern
+- `pages/customFixtures/fixtures.ts` - Example of fixture usage
+- `pages/00-basePage.ts` - Base class for all page objects
+- `pages/employeeDirectoryPage.ts` - Example of new page object pattern
 
 ## Output Format
 
@@ -84,3 +104,11 @@ test.describe("<Feature name>", () => {
 - Each test is independent and does not rely on another test's data or order
 - Add comments for complex logic or non-obvious steps
 - Follow TypeScript best practices
+
+## Output Format (File-Based Communication)
+- Write the generated test code to the tests/ directory
+- Write a summary report to .ai-agents/workflow/reports/<JIRA_KEY>-generator.md
+- The report should include:
+  - List of generated test files
+  - Summary of what was generated
+  - Any notes about page objects created or fixtures used

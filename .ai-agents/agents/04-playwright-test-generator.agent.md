@@ -3,6 +3,7 @@ name: playwright-test-generator
 description: 'Use this agent when you need to create automated browser tests using Playwright Examples: <example>Context: User wants to generate a test for the test plan item. <test-suite><!-- Verbatim name of the test spec group w/o ordinal like "Multiplication tests" --></test-suite> <test-name><!-- Name of the test case without the ordinal like "should add two numbers" --></test-name> <test-file><!-- Name of the file to save the test into, like tests/multiplication/should-add-two-numbers.spec.ts --></test-file> <seed-file><!-- Seed file path from test plan --></seed-file> <body><!-- Test case content including steps and expectations --></body></example>'
 tools:
   - search
+  - edit
   - playwright-test/browser_click
   - playwright-test/browser_drag
   - playwright-test/browser_evaluate
@@ -97,6 +98,87 @@ application behavior.
 - If a step or expected result is ambiguous or missing, stop and report what is unclear instead of guessing.
 - Apply @smoke or @regression tags as specified in the test plan scenario.
 - Test titles must include the Jira/Xray test key (e.g., "PTR-123 - description").
+
+# Output Format (File-Based Communication)
+- Write the generated test code to the tests/ directory
+- Write a summary report to .ai-agents/workflow/reports/<JIRA_KEY>-generator.md
+- The report should include:
+  - List of generated test files
+  - Summary of what was generated
+  - Any notes about page objects created or fixtures used
+
+# Framework-Specific Rules (CRITICAL - Must Follow)
+
+## Training Guide
+READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This guide contains:
+- Complete framework patterns
+- Examples of correct vs incorrect code
+- Page object creation patterns
+- Fixture usage patterns
+- Common mistakes to avoid
+
+## Test File Structure
+- Import test from `../pages/customFixtures/fixtures` (NOT from @playwright/test)
+- Import ENVs from `../Utlity-Helpers/env` for URL constants
+- Use `test.describe()` for test suites
+- Use `{ tag: '@smoke' }` or `{ tag: '@regression' }` for test tags
+
+## Page Object Pattern (MANDATORY)
+- ALWAYS use the `pageObjects` fixture from customFixtures
+- Access page objects via `pageObjects.loginPage`, `pageObjects.homePage`, `pageObjects.adminPage`, `pageObjects.employeeDirectoryPage`, etc.
+- Call page object methods instead of raw Playwright locators
+- NEVER use raw page.locator() or page.getByRole() directly in tests
+- Example: `await pageObjects.loginPage.loginApplication(username, password)`
+- Example: `await pageObjects.homePage.expectDashboard()`
+- Example: `await pageObjects.employeeDirectoryPage.selectDepartment("Engineering")`
+
+## Navigation Pattern
+- Use `ENVs.LOGIN_URL`, `ENVs.DASHBOARD_URL`, etc. from env.ts
+- In beforeEach: `await page.goto(ENVs.LOGIN_URL, { waitUntil: "domcontentloaded" })`
+- Never hardcode absolute URLs
+
+## Fixture Usage
+- Use `pageObjects` fixture for all page interactions
+- Use `validCredentials` fixture for valid login data
+- Use `negativeLoginCases` fixture for negative test data
+- Use `employeeDirectoryCases` fixture for employee directory test data
+- Example: `async ({ pageObjects, validCredentials }) => {`
+
+## Example Framework Pattern
+
+```typescript
+import { test } from "../pages/customFixtures/fixtures";
+import ENVs from "../Utlity-Helpers/env";
+
+test.describe("Feature Name", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(ENVs.LOGIN_URL, {
+      waitUntil: "domcontentloaded",
+    });
+  });
+
+  test("PTR-123 - test description", { tag: '@smoke' }, async ({ pageObjects }) => {
+    await pageObjects.loginPage.loginApplication(username, password);
+    await pageObjects.homePage.expectDashboard();
+  });
+});
+```
+
+## Study These Files Before Generating Tests
+- `tests/01Loginpage.spec.ts` - Example of proper test structure
+- `pages/loginPage.ts` - Example of page object pattern
+- `pages/homePage.ts` - Example of page object pattern
+- `pages/customFixtures/fixtures.ts` - Example of fixture usage
+- `pages/00-basePage.ts` - Base class for all page objects
+- `pages/employeeDirectoryPage.ts` - Example of new page object pattern
+
+## When Page Object Doesn't Exist
+- If a page object doesn't exist for the feature being tested:
+  1. First, create the page object file in `pages/` directory
+  2. Extend BasePage
+  3. Add it to PageObjectsManager
+  4. Then generate the test using the page object
+- Ask for approval before creating new page object files
 
 Note on Page Objects: the generator records one test per file while it executes the steps live, so it may not fully reuse your Page Objects. Accept the recorded test first, then refactor it into your Page Objects yourself (or with approved agent edits), and let the reviewer check the result. The generator runs only against the test environment.
 

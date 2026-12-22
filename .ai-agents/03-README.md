@@ -2,28 +2,45 @@
 
 This directory contains the complete AI QA workflow system for automated E2E test generation. All components are consolidated under `.ai-agents/` for a clean, organized structure.
 
+📚 **New to AI QA?** Start with the [Beginner's Guide](BEGINNER-GUIDE.md) for a step-by-step walkthrough.
+
+⚡ **Daily Reference?** Use the [Daily Workflow](DAILY-WORKFLOW.md) for quick step-by-step instructions.
+
+🧪 **Workflow Validation?** See the [Workflow Test Report](WORKFLOW-TEST-REPORT.md) for Principal QA assessment (with completed improvements).
+
+## 🎯 **Recent Improvements**
+
+The following improvements have been implemented based on Principal QA review:
+
+- ✅ **Test Generator Framework Training** - Agent now follows existing framework patterns
+- ✅ **Page Object Creation** - Agent can create page objects with `edit` tool
+- ✅ **Flexible File Communication** - Yes/no option for auto-load vs manual paste
+- ✅ **Performance Testing** - Test planner includes performance scenarios
+- ⏸️ **Test Data Generation** - Optional, can be added if needed
+
 ## Directory Structure
 
 ```
 .ai-agents/
 ├── agents/              # Agent definitions (works with GitHub Copilot in VS Code)
-│   ├── jira-story-analyzer.agent.md
-│   ├── playwright-test-planner.agent.md
-│   ├── app-explorer.agent.md
-│   ├── playwright-test-generator.agent.md
-│   ├── xray-integration.agent.md
-│   └── playwright-test-healer.agent.md
+│   ├── 01-jira-story-analyzer.agent.md
+│   ├── 02-playwright-test-planner.agent.md
+│   ├── 03-app-explorer.agent.md
+│   ├── 04-playwright-test-generator.agent.md
+│   ├── 05-playwright-test-healer.agent.md
+│   └── 06-xray-integration.agent.md
 ├── framework/           # Framework and safety rules
 │   ├── copilot-instructions.md
 │   └── safety-rules.md
 ├── workflow/            # Workflow orchestration and outputs
 │   ├── orchestrator.js  # Main workflow script
 │   ├── prompts/         # Devin Desktop prompts
-│   │   ├── jira-story-analyzer.md
-│   │   ├── test-planner.md
-│   │   ├── app-explorer.md
-│   │   ├── test-generator.md
-│   │   └── xray-integration.md
+│   │   ├── 01-jira-story-analyzer.md
+│   │   ├── 02-test-planner.md
+│   │   ├── 03-app-explorer.md
+│   │   ├── 04-test-generator.md
+│   │   ├── 05-playwright-test-healer.md
+│   │   └── 06-xray-integration.md
 │   ├── plans/           # Generated test plans
 │   └── reports/         # Agent outputs and workflow state
 └── README.md            # This file
@@ -35,7 +52,7 @@ This directory contains the complete AI QA workflow system for automated E2E tes
 - **Location**: `.ai-agents/agents/`
 - **Usage**: Select agent from dropdown in Copilot chat
 - **Format**: YAML frontmatter with tool definitions
-- **Agents**: jira-story-analyzer, playwright-test-planner, app-explorer, playwright-test-generator, xray-integration, playwright-test-healer
+- **Agents**: 01-jira-story-analyzer, 02-playwright-test-planner, 03-app-explorer, 04-playwright-test-generator, 05-playwright-test-healer, 06-xray-integration
 
 ### Devin Desktop
 - **Location**: `.ai-agents/workflow/prompts/`
@@ -45,27 +62,33 @@ This directory contains the complete AI QA workflow system for automated E2E tes
 
 ## Agent Workflow
 
-1. **Jira Story Analyzer** (`jira-story-analyzer.agent.md`)
+1. **Jira Story Analyzer** (`01-jira-story-analyzer.agent.md`)
    - Fetches Jira story via API
    - Analyzes acceptance criteria
    - Identifies gaps, ambiguities, and questions
 
-2. **Test Planner** (`playwright-test-planner.agent.md`)
+2. **Test Planner** (`02-playwright-test-planner.agent.md`)
    - Creates comprehensive test plan
    - Identifies happy path (smoke) vs regression scenarios
    - Tags scenarios appropriately (@smoke, @regression)
 
-3. **App Explorer** (`app-explorer.agent.md`)
+3. **App Explorer** (`03-app-explorer.agent.md`)
    - Uses Playwright MCP to explore the application
    - Identifies page elements and navigation flows
    - Documents interaction patterns
 
-4. **Test Generator** (`playwright-test-generator.agent.md`)
+4. **Test Generator** (`04-playwright-test-generator.agent.md`)
    - Generates Playwright test code
    - Uses existing page objects
    - Applies @smoke and @regression tags
 
-5. **Xray Integration** (`xray-integration.agent.md`)
+5. **Test Healer** (`05-playwright-test-healer.agent.md`) - Optional
+   - Debugs and fixes failing Playwright tests
+   - Updates selectors and assertions
+   - Iterates until tests pass
+   - Can be skipped if tests are already passing
+
+6. **Xray Integration** (`06-xray-integration.agent.md`)
    - Creates test cases in Xray via API
    - Links test cases to Jira stories
    - Applies smoke/regression labels
@@ -97,6 +120,7 @@ This will:
 1. Use the prompts in `.ai-agents/workflow/prompts/`
 2. Invoke Devin's subagent with the appropriate prompt
 3. Review outputs and proceed step by step
+4. For test healing, use the `05-playwright-test-healer.md` prompt
 
 ## Environment Variables Required
 

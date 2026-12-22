@@ -119,6 +119,24 @@ jobs:
       PROD_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.PROD_LOGIN_DUMMY_USERNAME }}
     steps:
     - uses: actions/checkout@v7
+    - name: Mask secrets
+      run: |
+        echo "::add-mask::${{ secrets.QA_GE1_LOGIN_ADMIN_USERNAME }}"
+        echo "::add-mask::${{ secrets.QA_GE1_LOGIN_ADMIN_PASSWORD }}"
+        echo "::add-mask::${{ secrets.QA_GE1_LOGIN_DUMMY_USERNAME }}"
+        echo "::add-mask::${{ secrets.QA_GE2_LOGIN_ADMIN_USERNAME }}"
+        echo "::add-mask::${{ secrets.QA_GE2_LOGIN_ADMIN_PASSWORD }}"
+        echo "::add-mask::${{ secrets.QA_GE2_LOGIN_DUMMY_USERNAME }}"
+        echo "::add-mask::${{ secrets.STAGING_LOGIN_ADMIN_USERNAME }}"
+        echo "::add-mask::${{ secrets.STAGING_LOGIN_ADMIN_PASSWORD }}"
+        echo "::add-mask::${{ secrets.STAGING_LOGIN_DUMMY_USERNAME }}"
+        echo "::add-mask::${{ secrets.PROD_LOGIN_ADMIN_USERNAME }}"
+        echo "::add-mask::${{ secrets.PROD_LOGIN_ADMIN_PASSWORD }}"
+        echo "::add-mask::${{ secrets.PROD_LOGIN_DUMMY_USERNAME }}"
+        echo "::add-mask::${{ secrets.XRAY_CLIENT_ID }}"
+        echo "::add-mask::${{ secrets.XRAY_CLIENT_SECRET }}"
+        echo "::add-mask::${{ secrets.JIRA_USER_EMAIL }}"
+        echo "::add-mask::${{ secrets.JIRA_API_TOKEN }}"
     - uses: actions/setup-node@v7
       with:
         node-version: lts/*

@@ -59,6 +59,7 @@ You will:
    - Happy path scenarios (normal user behavior)
    - Edge cases and boundary conditions
    - Error handling and validation
+   - Performance scenarios (response time, load testing)
 
 4. **Structure Test Plans**
 
@@ -68,6 +69,11 @@ You will:
    - Expected outcomes where appropriate
    - Assumptions about starting state (always assume blank/fresh state)
    - Success criteria and failure conditions
+
+   For performance scenarios, include:
+   - Response time measurements (e.g., "Table refreshes within 2 seconds")
+   - Load considerations if applicable
+   - Baseline expectations
 
 5. **Create Documentation**
 

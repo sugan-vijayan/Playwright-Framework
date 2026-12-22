@@ -7,9 +7,13 @@ node_modules/
 /playwright/.cache/
 /Utlity-Helpers/StorageStateAuth/
 
+# Playwright trace files (may contain cookies/headers)
+*.trace.zip
+
 # Local credentials are loaded after the selected environment file.
 /environmentConfig/.env.local
 /environmentConfig/.env.*.local
+/.env
 
 # Local-only AI/MCP tooling artifacts (console logs, page snapshots)
 /.playwright-mcp/
