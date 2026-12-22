@@ -12,8 +12,18 @@ on:
           - staging
           - prod
         default: qaGe2
-  push:
-    branches: [main, master]
+      test_tag:
+        description: Test tag filter
+        required: true
+        type: choice
+        options:
+          - all
+          - "@smoke"
+          - "@regression"
+          - "@sanity"
+        default: all
+  #push:
+   # branches: [main, master]
   pull_request:
     branches: [main, master]
 
@@ -23,13 +33,78 @@ permissions:
   contents: read
 
 jobs:
+  # ------------------------------------------------------------------
+  # JOB 1: decide the environment once, so every job below uses the same one.
+  #   manual run     -> environment chosen in "Run workflow"
+  #   pull request   -> label env:qaGe1 | env:qaGe2 | env:staging | env:prod
+  #                     (fails with a clear message if missing or more than one)
+  # ------------------------------------------------------------------
+  resolve-env:
+    runs-on: ubuntu-latest
+    outputs:
+      test_env: ${{ steps.pick.outputs.test_env }}
+      test_tag: ${{ steps.pick.outputs.test_tag }}
+    steps:
+      - name: Pick test environment
+        id: pick
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_ENV: ${{ github.event.inputs.test_env }}
+          INPUT_TAG: ${{ github.event.inputs.test_tag }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          allowed="qaGe1 qaGe2 staging prod"
+          allowed_tags="all @smoke @regression @sanity"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            selected="$INPUT_ENV"
+            selected_tag="$INPUT_TAG"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            matches="$(echo "$PR_LABELS" | jq -r '.[] | select(startswith("env:")) | sub("^env:"; "")')"
+            count="$(echo "$matches" | grep -c . || true)"
+            if [ "$count" -eq 0 ]; then
+              echo "::error title=No environment label::Add exactly one label to this PR: env:qaGe1, env:qaGe2, env:staging or env:prod."
+              exit 1
+            fi
+            if [ "$count" -gt 1 ]; then
+              echo "::error title=Multiple environment labels::This PR has $count env:* labels. Keep exactly one."
+              exit 1
+            fi
+            selected="$matches"
+            # tag:* label picks the grep filter; none means run everything
+            selected_tag="$(echo "$PR_LABELS" | jq -r '.[] | select(startswith("tag:")) | sub("^tag:"; "")' | head -n1)"
+            selected_tag="${selected_tag:-all}"
+          fi
+          if ! echo " $allowed " | grep -q " $selected "; then
+            echo "::error title=Unknown environment::'$selected' is not one of: $allowed"
+            exit 1
+          fi
+          if ! echo " $allowed_tags " | grep -q " $selected_tag "; then
+            echo "::error title=Unknown test tag::'$selected_tag' is not one of: $allowed_tags"
+            exit 1
+          fi
+          echo "Testing environment: $selected (tag: $selected_tag)"
+          echo "test_env=$selected" >> "$GITHUB_OUTPUT"
+          echo "test_tag=$selected_tag" >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------
+  # JOB 2: run the tests in 4 parallel shards. Each shard saves a "blob"
+  # report (raw results) that JOB 3 merges. Nothing is sent to Xray here.
+  # ------------------------------------------------------------------
   test:
+    name: Test shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+    needs: resolve-env
     timeout-minutes: 60
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false          # one failing shard must not cancel the others
+      matrix:
+        shardIndex: [1, 2, 3, 4]
+        shardTotal: [4]
     environment:
-      name: ${{ github.event.inputs.test_env || (contains(github.event.pull_request.labels.*.name, 'env:qaGe1') && 'qaGe1') || (contains(github.event.pull_request.labels.*.name, 'env:qaGe2') && 'qaGe2') || (contains(github.event.pull_request.labels.*.name, 'env:staging') && 'staging') || (contains(github.event.pull_request.labels.*.name, 'env:prod') && 'prod') || 'qaGe2' }}
+      name: ${{ needs.resolve-env.outputs.test_env }}
     env:
-      test_env: ${{ github.event.inputs.test_env || (contains(github.event.pull_request.labels.*.name, 'env:qaGe1') && 'qaGe1') || (contains(github.event.pull_request.labels.*.name, 'env:qaGe2') && 'qaGe2') || (contains(github.event.pull_request.labels.*.name, 'env:staging') && 'staging') || (contains(github.event.pull_request.labels.*.name, 'env:prod') && 'prod') || 'qaGe2' }}
+      test_env: ${{ needs.resolve-env.outputs.test_env }}
+      test_tag: ${{ needs.resolve-env.outputs.test_tag }}
       QA_GE1_LOGIN_ADMIN_USERNAME: ${{ secrets.QA_GE1_LOGIN_ADMIN_USERNAME }}
       QA_GE1_LOGIN_ADMIN_PASSWORD: ${{ secrets.QA_GE1_LOGIN_ADMIN_PASSWORD }}
       QA_GE1_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.QA_GE1_LOGIN_DUMMY_USERNAME }}
@@ -43,16 +118,6 @@ jobs:
       PROD_LOGIN_ADMIN_PASSWORD: ${{ secrets.PROD_LOGIN_ADMIN_PASSWORD }}
       PROD_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.PROD_LOGIN_DUMMY_USERNAME }}
     steps:
-    - name: Verify environment label
-      if: >-
-        github.event_name == 'pull_request' &&
-        !contains(github.event.pull_request.labels.*.name, 'env:qaGe1') &&
-        !contains(github.event.pull_request.labels.*.name, 'env:qaGe2') &&
-        !contains(github.event.pull_request.labels.*.name, 'env:staging') &&
-        !contains(github.event.pull_request.labels.*.name, 'env:prod')
-      run: |
-        echo "::error::No env:* label on this PR. Add one of: env:qaGe1, env:qaGe2, env:staging, env:prod"
-        exit 1
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
       with:
@@ -61,25 +126,94 @@ jobs:
       run: npm ci
     - name: Install Playwright Browsers
       run: npx playwright install --with-deps
-    - name: Run Playwright tests
+    - name: Run Playwright tests (shard)
       id: playwright-tests
       env:
         TEST_ENV: ${{ env.test_env }}
+        TEST_TAG: ${{ env.test_tag }}
+        SHARD: ${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
       run: |
-        if npm run "env:$TEST_ENV"; then
-          :
-        else
-          status=$?
-          message="Playwright failed in '$TEST_ENV'. Check this step's logs for configuration, global setup, or test failure details."
+        # Same "npm run env:<name>" as before, plus the shard, the blob reporter,
+        # and an optional --grep tag filter (all = no filter).
+        grep_arg=""
+        if [ "$TEST_TAG" != "all" ]; then
+          grep_arg="--grep=$TEST_TAG"
+        fi
+        # If global setup fails (site timeout, no tests ran) it is retried up to 3 times.
+        # Real test failures are NOT retried here (Playwright's own retries handle those).
+        attempt=1
+        max_attempts=3
+        log="${RUNNER_TEMP:-/tmp}/shard-run.log"
+        while true; do
+          set +e
+          npm run "env:$TEST_ENV" -- --shard="$SHARD" --reporter=list,blob $grep_arg 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 0 ]; then
+            break
+          fi
+          if grep -q "Global setup failed" "$log" && [ "$attempt" -lt "$max_attempts" ]; then
+            echo "::warning title=Global setup failed::Shard $SHARD attempt $attempt of $max_attempts failed in global setup. Retrying in 20 seconds."
+            attempt=$((attempt + 1))
+            sleep 20
+            continue
+          fi
+          message="Playwright failed in '$TEST_ENV' (shard $SHARD). Check this step's logs for configuration, global setup, or test failure details."
           echo "::error title=Playwright run failed::$message"
           {
-            echo "## Playwright run failed"
+            echo "## Playwright run failed (shard $SHARD)"
             echo
             echo "- Environment: \`$TEST_ENV\`"
             echo "- See the test step logs for the configuration, global setup, or test error."
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
-        fi
+        done
+    - name: Upload blob report
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: blob-report-${{ matrix.shardIndex }}
+        path: blob-report/
+        retention-days: 1
+
+  # ------------------------------------------------------------------
+  # JOB 3: merge the 4 shard reports into ONE report, then do everything
+  # that used to run after the tests (Xray, Jira comment, summary, email).
+  # Runs even if some shards failed, so results are always reported.
+  # ------------------------------------------------------------------
+  report:
+    name: Merge reports, Xray and email
+    needs: [resolve-env, test]
+    if: ${{ !cancelled() && needs.resolve-env.result == 'success' }}
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ needs.resolve-env.outputs.test_env }}   # Xray secrets live in the environment
+    env:
+      test_env: ${{ needs.resolve-env.outputs.test_env }}
+      test_tag: ${{ needs.resolve-env.outputs.test_tag }}
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
+      with:
+        node-version: lts/*
+    - name: Install dependencies
+      run: npm ci
+    - name: Download blob reports
+      uses: actions/download-artifact@v7
+      with:
+        path: all-blob-reports
+        pattern: blob-report-*
+        merge-multiple: true
+    - name: Merge shard reports (HTML + report.json + junit-results.xml)
+      env:
+        # Where the merged JSON / JUnit files go (same paths as playwright.config.ts).
+        # Both the current (_NAME) and older (_FILE) variable names are set for safety.
+        PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/report.json
+        PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/report.json
+        PLAYWRIGHT_JUNIT_OUTPUT_NAME: test-results/junit-results.xml
+        PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/junit-results.xml
+      run: npx playwright merge-reports --reporter=html,json,junit ./all-blob-reports
     - name: Import Playwright results into Xray
       id: xray-import
       if: always()
@@ -88,7 +222,7 @@ jobs:
         XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
         XRAY_PROJECT_KEY: PTR
         XRAY_TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
-      run: node scripts/3-Upload_xray.js
+      run: node CI-PipelineScripts/3-Upload_xray.js
     - name: Add run history comment to Xray
       if: ${{ always() && steps.xray-import.outcome == 'success' }}
       env:
@@ -96,13 +230,13 @@ jobs:
         JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
         JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
         TEST_ENV: ${{ env.test_env }}
-        TEST_RESULT: ${{ steps.playwright-tests.outcome }}
+        TEST_TAG: ${{ env.test_tag }}
+        TEST_RESULT: ${{ needs.test.result }}
         TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
-        comment="$(printf 'Playwright CI run\nEnvironment: %s\nResult: %s\nTime: %s\nGitHub run: %s' \
-          "$TEST_ENV" "$TEST_RESULT" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$RUN_URL")"
-        payload="$(jq -n --arg body "$comment" '{body: $body}')"
+        node CI-PipelineScripts/4-Xray_comment.js
+        payload="$(jq -n --rawfile body test-results/xray-comment.txt '{body: $body}')"
         curl --fail-with-body --silent --show-error \
           --user "$JIRA_USER_EMAIL:$JIRA_API_TOKEN" \
           --header "Content-Type: application/json" \
@@ -122,17 +256,19 @@ jobs:
     - name: Add test cases to workflow summary
       if: always()
       env:
+        TEST_JOB_RESULT: ${{ needs.test.result }}
         REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      run: node scripts/2-Report_summary.js
+      run: node CI-PipelineScripts/2-Report_summary.js
 
     - name: Build email report
       id: email-report
       if: always()
       env:
+        TEST_JOB_RESULT: ${{ needs.test.result }}
         REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      run: node scripts/1-Report_mail.js
+      run: node CI-PipelineScripts/1-Report_mail.js
 
     # ACTIVE: Gmail SMTP (needs secrets MAIL_USERNAME, MAIL_PASSWORD = Gmail app password, REPORT_TO_EMAIL)
     - name: Send email
@@ -144,7 +280,7 @@ jobs:
         secure: true
         username: ${{ secrets.MAIL_USERNAME }}
         password: ${{ secrets.MAIL_PASSWORD }}
-        subject: "[${{ steps.email-report.outputs.overall }}] Playwright results - ${{ env.test_env }} - run #${{ github.run_number }}"
+        subject: "[${{ steps.email-report.outputs.overall }}] Playwright ${{ env.test_tag }} results - ${{ env.test_env }} - run #${{ github.run_number }}"
         to: ${{ secrets.REPORT_TO_EMAIL }}
         from: Playwright CI <${{ secrets.MAIL_USERNAME }}>
         html_body: file://test-results/email.html
@@ -172,7 +308,7 @@ jobs:
     # FUTURE OPTION 2: Microsoft Graph (OAuth) - recommended for a company tenant
     # To use: comment out the Gmail "Send email" step above, then uncomment this.
     # Needs secrets: M365_TENANT_ID, M365_CLIENT_ID, M365_CLIENT_SECRET,
-    # REPORT_FROM_EMAIL, REPORT_TO_EMAIL. Uses scripts/5-Send_graph.js.
+    # REPORT_FROM_EMAIL, REPORT_TO_EMAIL. Uses CI-PipelineScripts/5-Send_graph.js.
     # ------------------------------------------------------------------
     # - name: Send Email using Microsoft Graph
     #   if: always()
@@ -183,12 +319,36 @@ jobs:
     #     REPORT_FROM_EMAIL: ${{ secrets.REPORT_FROM_EMAIL }}
     #     REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
     #     OVERALL: ${{ steps.email-report.outputs.overall }}
-    #   run: node scripts/5-Send_graph.js
+    #   run: node CI-PipelineScripts/5-Send_graph.js
 
     # ------------------------------------------------------------------
     # OLD NOTE (kept for reference, outdated): 1-Report_mail.js used to send mail
     # itself via Graph. It now only builds test-results/email.html, so use
-    # scripts/5-Send_graph.js (Option 2 above) to send.
+    # CI-PipelineScripts/5-Send_graph.js (Option 2 above) to send.
     #   REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
     #   GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-    # run: node scripts/1-Report_mail.js
+    # run: node CI-PipelineScripts/1-Report_mail.js
+
+  # ------------------------------------------------------------------
+  # JOB 4: Gate for branch protection - simple single status check
+  # This job runs after all tests are done and provides a single check name
+  # for branch protection rules instead of requiring all individual shards..
+  # ------------------------------------------------------------------
+  test-gate:
+    name: test-gate
+    needs: [resolve-env, test, report]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ needs.resolve-env.outputs.test_env }}
+    steps:
+      - name: All tests completed
+        run: |
+          echo "Test environment: ${{ needs.resolve-env.outputs.test_env }}"
+          echo "Test result: ${{ needs.test.result }}"
+          echo "Report result: ${{ needs.report.result }}"
+          if [ "${{ needs.test.result }}" != "success" ]; then
+            echo "::error::Tests failed - cannot merge"
+            exit 1
+          fi
+          echo "All tests passed"

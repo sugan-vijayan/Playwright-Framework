@@ -68,15 +68,30 @@ function collectTestCases(report) {
   return cases;
 }
 
-function getOverallStatus(cases) {
-  return cases.length === 0 || cases.some((test) => test.status === 'failed')
+// Result of the sharded "test" job, passed in by the workflow (success | failure | cancelled).
+// If any shard failed, the run can never be reported as PASSED, even when every test
+// that DID run passed (for example a shard that failed in global setup ran no tests).
+function isTestJobFailed(testJobResult) {
+  return ['failure', 'cancelled'].includes(String(testJobResult || '').toLowerCase());
+}
+
+function getOverallStatus(cases, testJobResult = process.env.TEST_JOB_RESULT) {
+  return cases.length === 0 || isTestJobFailed(testJobResult) || cases.some((test) => test.status === 'failed')
     ? 'FAILED'
     : 'PASSED';
 }
 
-function buildEmailHtml({ cases, environment, runUrl, artifactUrl, organisation = 'Plawright E2E Framework : Sugan' }) {
+// A shard can fail without any failed test (e.g. global setup timeout): its tests never ran.
+function getIncompleteNotice(cases, testJobResult = process.env.TEST_JOB_RESULT) {
+  return isTestJobFailed(testJobResult) && !cases.some((test) => test.status === 'failed')
+    ? 'A test shard failed before finishing (for example a setup timeout), so some tests did not run. The results below are incomplete.'
+    : '';
+}
+
+function buildEmailHtml({ cases, environment, testType = 'all', runUrl, artifactUrl, organisation = 'Plawright E2E Framework : Sugan' }) {
   const count = (status) => cases.filter((test) => test.status === status).length;
   const overall = getOverallStatus(cases);
+  const notice = getIncompleteNotice(cases);
   const cell = 'padding:6px;border:1px solid #ccc';
 
   const rows = cases.length
@@ -91,11 +106,16 @@ function buildEmailHtml({ cases, environment, runUrl, artifactUrl, organisation 
     artifactUrl && `<a href="${escapeHtml(artifactUrl)}">Download Playwright report</a>`,
   ].filter(Boolean).join('<br>');
 
+  const warning = notice
+    ? `<p style="background:#fdecea;color:#b71c1c;padding:8px;border-left:4px solid #c62828;font-family:Arial,sans-serif"><b>Warning:</b> ${escapeHtml(notice)}</p>`
+    : '';
+
   return `
 <h1 style="margin:0;color:#1a237e;font-family:Arial,sans-serif">${escapeHtml(organisation)}</h1>
 <p style="margin:2px 0 16px;color:#555;font-family:Arial,sans-serif">Automated Test Report</p>
-<h2>Playwright run: ${escapeHtml(environment)} -
+<h2>Playwright run: ${escapeHtml(environment)} | Suite: ${escapeHtml(testType)} -
   <span style="color:${overall === 'PASSED' ? STATUS_COLOR.passed : STATUS_COLOR.failed}">${overall}</span></h2>
+${warning}
 <p>Total: ${cases.length} |
   <b style="color:${STATUS_COLOR.passed}">Passed: ${count('passed')}</b> |
   <b style="color:${STATUS_COLOR.failed}">Failed: ${count('failed')}</b> |
@@ -121,6 +141,7 @@ async function writeEmailReport() {
   const html = buildEmailHtml({
     cases,
     environment: process.env.test_env || 'unknown',
+    testType: process.env.test_tag || 'all',
     organisation: process.env.ORG_NAME || 'Plawright E2E Framework : Sugan',
     runUrl: process.env.GITHUB_RUN_URL,
     artifactUrl: process.env.REPORT_ARTIFACT_URL,
@@ -140,4 +161,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { collectTestCases, buildEmailHtml, getOverallStatus };
+module.exports = { collectTestCases, buildEmailHtml, getOverallStatus, getIncompleteNotice };

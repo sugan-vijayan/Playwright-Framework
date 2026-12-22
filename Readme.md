@@ -24,7 +24,7 @@ A new engineer should understand the framework as five layers:
 2. **Configuration and environment loading** — `playwright.config.ts`, `load-environment.ts`, `env.ts`, and `environmentConfig/`.
 3. **Authentication bootstrap** — `global-setup.ts`, `auth-helpers.ts`, `auth-storage-state.ts`, and Playwright storage state.
 4. **Test architecture** — specs in `tests/`, custom fixtures, the page-object manager, page objects, and `BasePage`.
-5. **Data, reporting, and CI/CD** — `TestData/`, `scripts/`, GitHub Actions, Xray, and report artifacts.
+5. **Data, reporting, and CI/CD** — `TestData/`, `CI-PipelineScripts/`, GitHub Actions, Xray, and report artifacts.
 
 ```text
 Developer or CI
@@ -211,16 +211,16 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 
 ### Scripts and CI/CD
 
-- `scripts/run-multiuser-scenario.js` — Interactive terminal runner for SCE1/SCE2. Resolves user IDs or row numbers, sets `WORKFLOW_USERS` for SCE2, and launches Playwright.
+- `Utlity-Helpers/run-multiuser-scenario.js` — Interactive terminal runner for SCE1/SCE2. Resolves user IDs or row numbers, sets `WORKFLOW_USERS` for SCE2, and launches Playwright.
   - Why: gives engineers a guided way to run all or selected multi-user scenarios.
   - Used by: `multiuser:*` npm scripts and manual terminal runs.
-- `scripts/2-Report_summary.js` — Reads `test-results/report.json` and appends a Markdown test summary to the GitHub Actions step summary.
+- `CI-PipelineScripts/2-Report_summary.js` — Reads `test-results/report.json` and appends a Markdown test summary to the GitHub Actions step summary.
   - Why: makes CI results visible directly on the GitHub Actions run page.
   - Used by: the `Add test cases to workflow summary` step in `playwright.yml`.
-- `scripts/3-Upload_xray.js` — Reads the JUnit report, adds Xray `test_key` properties from Jira keys in test titles, and imports results into Xray Cloud.
+- `CI-PipelineScripts/3-Upload_xray.js` — Reads the JUnit report, adds Xray `test_key` properties from Jira keys in test titles, and imports results into Xray Cloud.
   - Why: maps Playwright results back to Jira/Xray test cases.
   - Used by: the `Import Playwright results into Xray` step in `playwright.yml`.
-- `scripts/1-Report_mail.js` — Optional Microsoft Graph email reporter. The workflow step is currently commented out, so no email is sent.
+- `CI-PipelineScripts/1-Report_mail.js` — Optional Microsoft Graph email reporter. The workflow step is currently commented out, so no email is sent.
   - Why: can notify stakeholders by email if the workflow step is enabled later.
   - Used by: the commented email step in `playwright.yml`; also exports helpers used by `2-Report_summary.js`.
 - `.github/workflows/playwright.yml` — Main CI workflow for manual/push/PR runs, environment selection, test execution, Xray import, Jira comment, artifact upload, and summary.
@@ -316,7 +316,7 @@ npm run multiuser:qaGe2
 Flow:
 
 1. `cross-env` sets `test_env`.
-2. `scripts/run-multiuser-scenario.js` starts and prompts for SCE1 or SCE2.
+2. `Utlity-Helpers/run-multiuser-scenario.js` starts and prompts for SCE1 or SCE2.
 3. SCE1 runs `tests/MultiUserLogin.spec.ts` for every JSON record.
 4. SCE2 asks for user IDs or row numbers, validates duplicates/range, sets `WORKFLOW_USERS`, and runs `tests/MultiUserWorkflow.spec.ts`.
 5. The script launches Playwright with `--project=chromium`.
@@ -511,9 +511,9 @@ Normal unauthenticated specs still get fresh browser contexts, which keeps login
 The framework separates test execution from reporting:
 
 - Playwright reporters produce console, HTML, JSON, and JUnit output.
-- `scripts/3-Upload_xray.js` converts JUnit results into Xray Cloud imports.
-- `scripts/2-Report_summary.js` converts JSON results into a GitHub Actions Markdown summary.
-- `scripts/1-Report_mail.js` is an optional Microsoft Graph email reporter, currently disabled.
+- `CI-PipelineScripts/3-Upload_xray.js` converts JUnit results into Xray Cloud imports.
+- `CI-PipelineScripts/2-Report_summary.js` converts JSON results into a GitHub Actions Markdown summary.
+- `CI-PipelineScripts/1-Report_mail.js` is an optional Microsoft Graph email reporter, currently disabled.
 
 ## 7. Test Inventory
 
@@ -685,8 +685,8 @@ npx playwright test --list
 - Runs `npm ci`, installs Playwright browsers, then runs `npm run env:<selected environment>`.
 - Because `env:*` scripts target `01Loginpage.spec.ts`, CI currently executes the main login-page suite only.
 - Uploads `playwright-report/`, `test-results/report.json`, and `test-results/junit-results.xml` as an artifact with 30-day retention.
-- Adds a Markdown summary through `scripts/2-Report_summary.js`.
-- Imports JUnit results into Xray through `scripts/3-Upload_xray.js`.
+- Adds a Markdown summary through `CI-PipelineScripts/2-Report_summary.js`.
+- Imports JUnit results into Xray through `CI-PipelineScripts/3-Upload_xray.js`.
 - Adds a Jira comment to the Test Execution after a successful Xray import.
 - Keeps the Microsoft Graph email step commented out.
 
