@@ -10,12 +10,12 @@ function escapeMarkdown(value) {
     .replace(/`/g, '\\`');
 }
 
-function buildMarkdownSummary({ cases, environment, runUrl, artifactUrl, organisation = 'Plawright E2E Framework : Sugan' }) {
+function buildMarkdownSummary({ cases, environment, testType = 'all', runUrl, artifactUrl, organisation = 'Plawright E2E Framework : Sugan' }) {
   const count = (status) => cases.filter((test) => test.status === status).length;
   const lines = [
     `# ${organisation} - Playwright test summary - ${getOverallStatus(cases)}`,
     '',
-    `**Environment:** ${escapeMarkdown(environment)}`,
+    `**Environment:** ${escapeMarkdown(environment)} | **Suite:** ${escapeMarkdown(testType)}`,
     `**Total:** ${cases.length} | **Passed:** ${count('passed')} | **Failed:** ${count('failed')} | **Flaky:** ${count('flaky')} | **Skipped:** ${count('skipped')}`,
     '',
     '| Status | Test case |',
@@ -42,6 +42,7 @@ async function writeSummary() {
   const summary = buildMarkdownSummary({
     cases,
     environment: process.env.test_env || 'unknown',
+    testType: process.env.test_tag || 'all',
     organisation: process.env.ORG_NAME || 'Plawright E2E Framework : Sugan',
     runUrl: process.env.GITHUB_RUN_URL,
     artifactUrl: process.env.REPORT_ARTIFACT_URL,

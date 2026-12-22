@@ -20,6 +20,7 @@ on:
           - all
           - "@smoke"
           - "@regression"
+          - "@sanity"
         default: all
   #push:
    # branches: [main, master]
@@ -53,7 +54,7 @@ jobs:
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
           allowed="qaGe1 qaGe2 staging prod"
-          allowed_tags="all @smoke @regression"
+          allowed_tags="all @smoke @regression @sanity"
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             selected="$INPUT_ENV"
             selected_tag="$INPUT_TAG"
@@ -190,6 +191,7 @@ jobs:
       name: ${{ needs.resolve-env.outputs.test_env }}   # Xray secrets live in the environment
     env:
       test_env: ${{ needs.resolve-env.outputs.test_env }}
+      test_tag: ${{ needs.resolve-env.outputs.test_tag }}
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
@@ -228,12 +230,13 @@ jobs:
         JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
         JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
         TEST_ENV: ${{ env.test_env }}
+        TEST_TAG: ${{ env.test_tag }}
         TEST_RESULT: ${{ needs.test.result }}
         TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
-        comment="$(printf 'Playwright CI run\nEnvironment: %s\nResult: %s\nTime: %s\nGitHub run: %s' \
-          "$TEST_ENV" "$TEST_RESULT" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$RUN_URL")"
+        comment="$(printf 'Playwright CI run\nEnvironment: %s\nSuite: %s\nResult: %s\nTime: %s\nGitHub run: %s' \
+          "$TEST_ENV" "$TEST_TAG" "$TEST_RESULT" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$RUN_URL")"
         payload="$(jq -n --arg body "$comment" '{body: $body}')"
         curl --fail-with-body --silent --show-error \
           --user "$JIRA_USER_EMAIL:$JIRA_API_TOKEN" \
@@ -278,7 +281,7 @@ jobs:
         secure: true
         username: ${{ secrets.MAIL_USERNAME }}
         password: ${{ secrets.MAIL_PASSWORD }}
-        subject: "[${{ steps.email-report.outputs.overall }}] Playwright results - ${{ env.test_env }} - run #${{ github.run_number }}"
+        subject: "[${{ steps.email-report.outputs.overall }}] Playwright ${{ env.test_tag }} results - ${{ env.test_env }} - run #${{ github.run_number }}"
         to: ${{ secrets.REPORT_TO_EMAIL }}
         from: Playwright CI <${{ secrets.MAIL_USERNAME }}>
         html_body: file://test-results/email.html

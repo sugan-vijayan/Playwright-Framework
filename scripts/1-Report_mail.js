@@ -88,7 +88,7 @@ function getIncompleteNotice(cases, testJobResult = process.env.TEST_JOB_RESULT)
     : '';
 }
 
-function buildEmailHtml({ cases, environment, runUrl, artifactUrl, organisation = 'Plawright E2E Framework : Sugan' }) {
+function buildEmailHtml({ cases, environment, testType = 'all', runUrl, artifactUrl, organisation = 'Plawright E2E Framework : Sugan' }) {
   const count = (status) => cases.filter((test) => test.status === status).length;
   const overall = getOverallStatus(cases);
   const notice = getIncompleteNotice(cases);
@@ -113,7 +113,7 @@ function buildEmailHtml({ cases, environment, runUrl, artifactUrl, organisation 
   return `
 <h1 style="margin:0;color:#1a237e;font-family:Arial,sans-serif">${escapeHtml(organisation)}</h1>
 <p style="margin:2px 0 16px;color:#555;font-family:Arial,sans-serif">Automated Test Report</p>
-<h2>Playwright run: ${escapeHtml(environment)} -
+<h2>Playwright run: ${escapeHtml(environment)} | Suite: ${escapeHtml(testType)} -
   <span style="color:${overall === 'PASSED' ? STATUS_COLOR.passed : STATUS_COLOR.failed}">${overall}</span></h2>
 ${warning}
 <p>Total: ${cases.length} |
@@ -141,6 +141,7 @@ async function writeEmailReport() {
   const html = buildEmailHtml({
     cases,
     environment: process.env.test_env || 'unknown',
+    testType: process.env.test_tag || 'all',
     organisation: process.env.ORG_NAME || 'Plawright E2E Framework : Sugan',
     runUrl: process.env.GITHUB_RUN_URL,
     artifactUrl: process.env.REPORT_ARTIFACT_URL,
