@@ -7,14 +7,14 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
-    "env:qaGe1":"cross-env test_env=qaGe1 npx playwright test 01Loginpage.spec.ts",
-    "env:qaGe2":"cross-env test_env=qaGe2 npx playwright test 01Loginpage.spec.ts",
-    "env:staging":"cross-env test_env=staging npx playwright test 01Loginpage.spec.ts",
-    "env:prod":"cross-env test_env=prod npx playwright test 01Loginpage.spec.ts",
-    "multiuser:qaGe1":"cross-env test_env=qaGe1 node scripts/run-multiuser-scenario.js",
-    "multiuser:qaGe2":"cross-env test_env=qaGe2 node scripts/run-multiuser-scenario.js",
-    "multiuser:staging":"cross-env test_env=staging node scripts/run-multiuser-scenario.js",
-    "multiuser:prod":"cross-env test_env=prod node scripts/run-multiuser-scenario.js"
+    "env:qaGe1": "cross-env test_env=qaGe1 npx playwright test 01Loginpage.spec.ts",
+    "env:qaGe2": "cross-env test_env=qaGe2 npx playwright test 01Loginpage.spec.ts",
+    "env:staging": "cross-env test_env=staging npx playwright test 01Loginpage.spec.ts",
+    "env:prod": "cross-env test_env=prod npx playwright test 01Loginpage.spec.ts",
+    "multiuser:qaGe1": "cross-env test_env=qaGe1 node scripts/run-multiuser-scenario.js",
+    "multiuser:qaGe2": "cross-env test_env=qaGe2 node scripts/run-multiuser-scenario.js",
+    "multiuser:staging": "cross-env test_env=staging node scripts/run-multiuser-scenario.js",
+    "multiuser:prod": "cross-env test_env=prod node scripts/run-multiuser-scenario.js"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
@@ -26,7 +26,6 @@
     "date-and-time": "^4.9.0",
     "dotenv": "^18.0.10",
     "fs": "^0.0.1-security",
-    "jira-client": "^8.2.2",
     "path": "^0.12.7"
   },
   "dependencies": {
