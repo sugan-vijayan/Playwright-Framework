@@ -222,7 +222,7 @@ jobs:
         XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
         XRAY_PROJECT_KEY: PTR
         XRAY_TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
-      run: node scripts/3-Upload_xray.js
+      run: node CI-PipelineScripts/3-Upload_xray.js
     - name: Add run history comment to Xray
       if: ${{ always() && steps.xray-import.outcome == 'success' }}
       env:
@@ -235,9 +235,8 @@ jobs:
         TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
-        comment="$(printf 'Playwright CI run\nEnvironment: %s\nSuite: %s\nResult: %s\nTime: %s\nGitHub run: %s' \
-          "$TEST_ENV" "$TEST_TAG" "$TEST_RESULT" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$RUN_URL")"
-        payload="$(jq -n --arg body "$comment" '{body: $body}')"
+        node CI-PipelineScripts/4-Xray_comment.js
+        payload="$(jq -n --rawfile body test-results/xray-comment.txt '{body: $body}')"
         curl --fail-with-body --silent --show-error \
           --user "$JIRA_USER_EMAIL:$JIRA_API_TOKEN" \
           --header "Content-Type: application/json" \
@@ -260,7 +259,7 @@ jobs:
         TEST_JOB_RESULT: ${{ needs.test.result }}
         REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      run: node scripts/2-Report_summary.js
+      run: node CI-PipelineScripts/2-Report_summary.js
 
     - name: Build email report
       id: email-report
@@ -269,7 +268,7 @@ jobs:
         TEST_JOB_RESULT: ${{ needs.test.result }}
         REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
         GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      run: node scripts/1-Report_mail.js
+      run: node CI-PipelineScripts/1-Report_mail.js
 
     # ACTIVE: Gmail SMTP (needs secrets MAIL_USERNAME, MAIL_PASSWORD = Gmail app password, REPORT_TO_EMAIL)
     - name: Send email
@@ -309,7 +308,7 @@ jobs:
     # FUTURE OPTION 2: Microsoft Graph (OAuth) - recommended for a company tenant
     # To use: comment out the Gmail "Send email" step above, then uncomment this.
     # Needs secrets: M365_TENANT_ID, M365_CLIENT_ID, M365_CLIENT_SECRET,
-    # REPORT_FROM_EMAIL, REPORT_TO_EMAIL. Uses scripts/5-Send_graph.js.
+    # REPORT_FROM_EMAIL, REPORT_TO_EMAIL. Uses CI-PipelineScripts/5-Send_graph.js.
     # ------------------------------------------------------------------
     # - name: Send Email using Microsoft Graph
     #   if: always()
@@ -320,15 +319,15 @@ jobs:
     #     REPORT_FROM_EMAIL: ${{ secrets.REPORT_FROM_EMAIL }}
     #     REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
     #     OVERALL: ${{ steps.email-report.outputs.overall }}
-    #   run: node scripts/5-Send_graph.js
+    #   run: node CI-PipelineScripts/5-Send_graph.js
 
     # ------------------------------------------------------------------
     # OLD NOTE (kept for reference, outdated): 1-Report_mail.js used to send mail
     # itself via Graph. It now only builds test-results/email.html, so use
-    # scripts/5-Send_graph.js (Option 2 above) to send.
+    # CI-PipelineScripts/5-Send_graph.js (Option 2 above) to send.
     #   REPORT_ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
     #   GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-    # run: node scripts/1-Report_mail.js
+    # run: node CI-PipelineScripts/1-Report_mail.js
 
   # ------------------------------------------------------------------
   # JOB 4: Gate for branch protection - simple single status check

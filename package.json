@@ -13,10 +13,10 @@
     "env:prod": "cross-env test_env=prod npx playwright test 01Loginpage.spec.ts",
     "test:smoke": "npx playwright test --grep @smoke",
     "test:regression": "npx playwright test --grep @regression",
-    "multiuser:qaGe1": "cross-env test_env=qaGe1 node scripts/run-multiuser-scenario.js",
-    "multiuser:qaGe2": "cross-env test_env=qaGe2 node scripts/run-multiuser-scenario.js",
-    "multiuser:staging": "cross-env test_env=staging node scripts/run-multiuser-scenario.js",
-    "multiuser:prod": "cross-env test_env=prod node scripts/run-multiuser-scenario.js"
+    "multiuser:qaGe1": "cross-env test_env=qaGe1 node Utlity-Helpers/run-multiuser-scenario.js",
+    "multiuser:qaGe2": "cross-env test_env=qaGe2 node Utlity-Helpers/run-multiuser-scenario.js",
+    "multiuser:staging": "cross-env test_env=staging node Utlity-Helpers/run-multiuser-scenario.js",
+    "multiuser:prod": "cross-env test_env=prod node Utlity-Helpers/run-multiuser-scenario.js"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
