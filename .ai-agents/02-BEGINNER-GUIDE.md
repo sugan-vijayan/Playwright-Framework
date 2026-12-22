@@ -408,6 +408,7 @@ Day 1:
 ---
 
 ## 🔐 **Security & Architecture Notes**
+## =====================================
 
 ### How Jira Story Analyzer Accesses Jira
 
@@ -505,13 +506,13 @@ The orchestrator script (`orchestrator.js`) does more than just ask for inputs:
 
 ### Security Model Summary
 
-| Component | How it handles secrets | Where secrets live |
-|-----------|----------------------|-------------------|
-| **Jira Story Analyzer** | You paste story content manually | In your clipboard (you control) |
-| **App Explorer** | Uses saved storage state file | `.env.local` (git-ignored) |
-| **Test Generator** | Uses saved storage state file | `.env.local` (git-ignored) |
-| **Xray Integration** | Uses environment variables | GitHub secrets / `.env.local` |
-| **Orchestrator** | Just manages workflow, no secrets | N/A |
+| Component               | How it handles secrets             | Where secrets live              |
+|-------------------------|------------------------------------|---------------------------------|
+| **Jira Story Analyzer** | You paste story content manually   | In your clipboard (you control) |
+| **App Explorer**        | Uses saved storage state file      | `.env.local` (git-ignored)      |
+| **Test Generator**      | Uses saved storage state file      | `.env.local` (git-ignored)      |
+| **Xray Integration**    | Uses environment variables         | GitHub secrets / `.env.local`   |
+| **Orchestrator**        | Just manages workflow, no secrets  | N/A                             |
 
 **Key Points:**
 - ✅ **No credentials in chat** - Ever
@@ -523,6 +524,7 @@ The orchestrator script (`orchestrator.js`) does more than just ask for inputs:
 ---
 
 ## 🔧 **Enhanced Jira Integration: Auto-Fetch vs Manual Paste**
+## ===============================================================
 
 ### Q: How does the Jira Story Analyzer access Jira with just a story ID?
 
@@ -548,7 +550,7 @@ The orchestrator script (`orchestrator.js`) does more than just ask for inputs:
 #### Option 1: Auto-Fetch from Jira (New)
 - Orchestrator uses existing JIRA credentials to fetch story automatically
 - Credentials: `JIRA_BASE_URL`, `JIRA_USER_EMAIL`, `JIRA_API_TOKEN`
-- Pros: Fully automated, interviewers love this, scalable
+- Pros: Fully automated, stakeholders appreciate this, scalable
 - Fallback: If API fails, falls back to manual paste
 
 #### Option 2: Manual Paste (Current)
@@ -598,6 +600,12 @@ Terminal (Orchestrator) → Agent (VS Code Chat or Devin)
      - In Devin Desktop: Use the prompt from .ai-agents/workflow/prompts/01-jira-story-analyzer.md
    ```
 
+   ## Notes ((**Folder Structure Explanation:**
+   - **VS Code Copilot agent list** → `.ai-agents/agents/` (contains `.agent.md` files with frontmatter metadata)
+   - **Devin Desktop prompts** → `.ai-agents/workflow/prompts/` (contains plain `.md` instruction files)
+   - **Why:** VS Code Copilot reads agent definitions from `.agent.md` files to build its dropdown, while Devin Desktop uses markdown prompts that you copy-paste.
+   - **Note:** If you only use VS Code Copilot, the prompts folder is optional (only needed for Devin Desktop).))
+
 4. **You switch to VS Code or Devin:**
    - Open Copilot chat (VS Code) OR
    - Run Devin subagent
@@ -640,23 +648,23 @@ Three files were created/modified:
 
 ### Comparison: Manual vs Auto-Fetch
 
-| Aspect | Manual Copy/Paste | Auto-Fetch from Jira |
-|--------|-------------------|---------------------|
-| **Setup Required** | None | Need JIRA credentials in env |
-| **Automation Level** | Low (manual step) | High (fully automated) |
-| **Flexibility** | High (can paste any content) | Medium (depends on Jira access) |
-| **Offline Capability** | Works offline | Requires Jira access |
-| **Error Handling** | Human handles formatting | Script handles API errors |
-| **Interview Appeal** | Basic | ✅ **Interviewers prefer this** |
-| **Security** | You control what you share | Depends on token security |
-| **Speed** | Slower (manual) | Faster (instant) |
-| **Fallback** | N/A | Falls back to manual if API fails |
+| Aspect               | Manual Copy/Paste            | Auto-Fetch from Jira            |
+|----------------------|------------------------------|---------------------------------|
+| **Setup Required**   | None                         | Need JIRA credentials in env    |
+| **Automation Level** | Low (manual step)            | High (fully automated)          |
+| **Flexibility**      | High (can paste any content) | Medium (depends on Jira access) |
+| **Offline Capability** | Works offline              | Requires Jira access            |
+| **Error Handling**   | Human handles formatting     | Script handles API errors       |
+| **Business Value**   | Basic                        | ✅ Stakeholders appreciate this |
+| **Security**         | You control what you share   | Depends on token security       |
+| **Speed**            | Slower (manual)              | Faster (instant)                |                
+| **Fallback**         | N/A                          | Falls back to manual if API fails |
 
 **Recommendation:** Use auto-fetch with manual fallback for best of both worlds.
 
 ---
 
-### Interview-Ready Answer
+### Key Talking Point
 
 > "Currently, our workflow supports manual copy/paste for flexibility and security. However, we've enhanced it to support automatic Jira API fetching using our existing credentials (JIRA_BASE_URL, JIRA_USER_EMAIL, JIRA_API_TOKEN). The orchestrator offers both options - automatic fetch for efficiency, with manual fallback if API fails or credentials aren't available. This gives us the best of both worlds: automation with human verification as a safety net."
 
@@ -668,7 +676,7 @@ Three files were created/modified:
 
 **Question:** If I ignore storage state, will the pipeline work?
 
-**Answer:** YES, it will work, but 3x slower.
+**Answer:** YES, it will work, but it will be slower.
 
 **How it works:**
 
@@ -757,6 +765,7 @@ if (environment === 'prod') {
 ---
 
 ### 🔧 Optional Security Measures (Not Implemented)
+###  ===============================================
 
 #### Pre-commit Hook
 
@@ -799,18 +808,18 @@ With pre-commit hook:
 
 ## 📊 **Security Checklist**
 
-| Security Measure | Status | Priority |
-|-----------------|--------|----------|
-| Credentials in chat | ✅ Never used | Critical |
-| .env.local git-ignored | ✅ Configured | Critical |
-| Storage state git-ignored | ✅ Configured | Critical |
-| GitHub secrets in CI | ✅ Configured | Critical |
-| CI secret masking | ✅ Implemented | High |
-| Prod environment warning | ✅ Implemented | High |
-| Official MCP server | ✅ Using official | Medium |
-| Pre-commit hook | ⚠️ Optional | Medium |
-| Least-privilege tokens | ⚠️ Review recommended | Medium |
-| Secret rotation | ⚠️ Manual process | Low |
+| Security Measure          | Status                | Priority |
+|---------------------------|-----------------------|----------|
+| Credentials in chat       | ✅ Never used         | Critical |
+| .env.local git-ignored    | ✅ Configured         | Critical |
+| Storage state git-ignored | ✅ Configured         | Critical |
+| GitHub secrets in CI      | ✅ Configured         | Critical |
+| CI secret masking         | ✅ Implemented        | High     |
+| Prod environment warning  | ✅ Implemented        | High     |
+| Official MCP server       | ✅ Using official     | Medium   |
+| Pre-commit hook           | ⚠️ Optional           | Medium   |
+| Least-privilege tokens    | ⚠️ Review recommended | Medium   |
+| Secret rotation           | ⚠️ Manual process     | Low      |
 
 ---
 
