@@ -37,7 +37,7 @@ For each scenario in the test plan, create a test case with:
 {
   "fields": {
     "project": { "key": "<PROJECT_KEY>" },
-    "summary": "<TEST_KEY> - <Scenario description>",
+    "summary": "<Scenario description>",
     "issuetype": { "name": "Test" },
     "description": "<Test steps and expected results>",
     "labels": ["smoke" or "regression"],
@@ -50,8 +50,8 @@ For each scenario in the test plan, create a test case with:
 
 ### 1. Prepare Test Cases
 For each scenario in the test plan:
-- Generate a unique test key (e.g., PTR-124, PTR-125, etc.)
-- Format the summary as "<TEST_KEY> - <brief description>"
+- Use the stable scenario ID from the plan to track the Test.
+- Set the summary to the scenario description. Do not invent or predict an issue key; Jira assigns the key when the Test is created.
 - Create a description with steps and expected results
 - Set labels based on the scenario tag (@smoke → "smoke", @regression → "regression")
 - Link to the parent story via custom field or issue link
@@ -59,16 +59,23 @@ For each scenario in the test plan:
 ### 2. Create Test Cases via API
 - Authenticate to Xray Cloud using environment variables
 - Create each test case via the import/test endpoint
-- Capture the created test keys
+- Capture each created Test key and map it to its plan scenario ID
 - Report any failures
 
-### 3. Link to Parent Story
+### 3. Sync Xray Test Keys into Playwright Spec Titles
+- For every created Test, locate the generated Playwright test with the matching `// scenario: <ID>` comment.
+- Replace its temporary title (`<STORY_KEY> [Scenario <ID>] - <scenario name>`) with `<XRAY_TEST_KEY> - <scenario name>` (for example, `PTR-37 - Add Valid Todo`).
+- Preserve the scenario comment and all test behavior; change only the test title.
+- Use only the Test key returned by Xray and mapped to that scenario. If the mapping is missing or ambiguous, stop and report it rather than guessing.
+
+### 4. Link to Parent Story
 - Use Jira API to create issue links
 - Link type: "tests" or "is tested by"
 - Source: Test case, Destination: Parent story
 
-### 4. Update Test Plan
+### 5. Update Test Plan
 - Add the actual test keys to the test plan
+- Record the mapping from each scenario ID to its Xray Test key
 - Save the updated plan with real test keys
 
 ## Output Format
@@ -77,7 +84,7 @@ For each scenario in the test plan:
 - Total test cases to create: <number>
 - Successfully created: <number>
 - Failed: <number>
-- Test keys created: <list of keys>
+- Test keys created: <scenario ID → Xray Test key mapping>
 
 ### Updated Test Plan
 The test plan with actual test keys assigned to each scenario.
