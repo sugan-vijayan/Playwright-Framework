@@ -59,6 +59,8 @@ test('some test', async ({ page }) => {
 3. **Navigation**: Use `ENVs.LOGIN_URL`, `ENVs.DASHBOARD_URL` from env.ts
 4. **Tags**: Use `{ tag: '@smoke' }` or `{ tag: '@regression' }`
 5. **Test Keys**: Include Jira key in test title: "PTR-123 - description"
+6. **Complete Scenario Coverage**: Automate EVERY scenario (`@smoke` and `@regression`) listed in `<JIRA_KEY>-plan.md`—never stop after generating a single scenario.
+
 
 ---
 

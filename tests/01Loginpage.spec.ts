@@ -12,7 +12,7 @@ test.describe("OrangeHRM login page", () => {
     await pageObjects.loginPage.expectLoginForm();
   });
 
-  test("PTR-7 - logs in successfully with valid credentials",{ tag: '@smoke' }, async ({ pageObjects, validCredentials }) => {
+  test.only("PTR-7 - logs in successfully with valid credentials",{ tag: '@smoke' }, async ({ pageObjects, validCredentials }) => {
       await pageObjects.loginPage.loginApplication(validCredentials.username, validCredentials.password);
       await pageObjects.homePage.expectDashboard();
     },

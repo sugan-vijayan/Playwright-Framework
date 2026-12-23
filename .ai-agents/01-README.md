@@ -21,14 +21,16 @@ The following improvements have been implemented based on Principal QA review:
 ## Directory Structure
 
 ```
+.github/
+└── agents/              # Copilot agent definitions
+    ├── 01-jira-story-analyzer.agent.md
+    ├── 02-playwright-test-planner.agent.md
+    ├── 03-app-explorer.agent.md
+    ├── 04-playwright-test-generator.agent.md
+    ├── 05-playwright-test-healer.agent.md
+    └── 06-xray-integration.agent.md
+
 .ai-agents/
-├── agents/              # Agent definitions (works with GitHub Copilot in VS Code)
-│   ├── 01-jira-story-analyzer.agent.md
-│   ├── 02-playwright-test-planner.agent.md
-│   ├── 03-app-explorer.agent.md
-│   ├── 04-playwright-test-generator.agent.md
-│   ├── 05-playwright-test-healer.agent.md
-│   └── 06-xray-integration.agent.md
 ├── framework/           # Framework and safety rules
 │   ├── copilot-instructions.md
 │   └── safety-rules.md
@@ -49,7 +51,7 @@ The following improvements have been implemented based on Principal QA review:
 ## Dual IDE Support
 
 ### VS Code with GitHub Copilot
-- **Location**: `.ai-agents/agents/`
+- **Location**: `.github/agents/`
 - **Usage**: Select agent from dropdown in Copilot chat
 - **Format**: YAML frontmatter with tool definitions
 - **Agents**: 01-jira-story-analyzer, 02-playwright-test-planner, 03-app-explorer, 04-playwright-test-generator, 05-playwright-test-healer, 06-xray-integration

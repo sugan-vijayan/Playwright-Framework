@@ -31,6 +31,7 @@ mcp-servers:
     args:
       - playwright
       - run-test-mcp-server
+      - --project=chromium-authenticated
     tools:
       - "*"
 ---
@@ -180,7 +181,11 @@ test.describe("Feature Name", () => {
   4. Then generate the test using the page object
 - Ask for approval before creating new page object files
 
-Note on Page Objects: the generator records one test per file while it executes the steps live, so it may not fully reuse your Page Objects. Accept the recorded test first, then refactor it into your Page Objects yourself (or with approved agent edits), and let the reviewer check the result. The generator runs only against the test environment.
+Note on Spec Organization (Ask Human Before Creating Files): Before generating spec files for a Jira story, always ask the human to choose one of these two structures:
+1. **Single File (`tests/<JIRA_KEY>-<feature>.spec.ts`)**: Place all `@smoke` and `@regression` `test()` blocks for the story in one spec file, grouped inside `test.describe(...)` blocks.
+2. **Split by Suite (`tests/<JIRA_KEY>-<feature>.smoke.spec.ts` & `tests/<JIRA_KEY>-<feature>.regression.spec.ts`)**: Group all `@smoke` tests into one `.smoke.spec.ts` file and all `@regression` tests into one `.regression.spec.ts` file (omit either file if there are no scenarios for that tag).
+Always use our Page Objects and `pageObjects` fixture directly—never generate raw locators.
+
 
 # Safety and Permission Rules
 
@@ -189,3 +194,10 @@ See .github/safety-rules.md for the complete safety and permission rules. Key po
 - Never delete files on your own
 - Never guess or invent information
 - Never handle sensitive data (credentials, tokens, personal data)
+
+## Mandatory Scenario Coverage Rule
+- Read EVERY scenario ID in `<JIRA_KEY>-plan.md` (both `@smoke` and `@regression`).
+- Generate `test()` blocks covering ALL planned scenarios from `<JIRA_KEY>-plan.md` in a single run—do NOT stop after generating only one `@smoke` scenario.
+- List the mapped scenario IDs in comments above each `test()` block (e.g., `// scenario: 1.3`, `// scenario: 2.2`).
+- Only skip a scenario if its selectors are missing from `<JIRA_KEY>-explorer.md`, and explicitly document any skipped scenario in `<JIRA_KEY>-generator.md`.
+

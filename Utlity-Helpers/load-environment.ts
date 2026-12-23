@@ -21,7 +21,9 @@ export function loadEnvironment(): string {
   const selectedEnvironment = process.env.test_env || "qaGe2";
 
   try {
-    return loadEnvironmentConfig(selectedEnvironment);
+    const loadedEnvironment = loadEnvironmentConfig(selectedEnvironment);
+    process.env.test_env = selectedEnvironment;
+    return loadedEnvironment;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     console.error(
@@ -113,8 +115,8 @@ function loadEnvironmentConfig(selectedEnvironment: string): string {
  * WHAT
  *  - Single entry point that loads the right environment variables before
  *    Playwright tests run, so every spec sees BASE_URL, LOGIN_URL, etc.
- *  - Pure config loader: reads .env files into process.env, then validates
- *    them. It never runs tests itself.
+ *  - Config loader: resolves and validates the environment, then loads
+ *    environment-specific values into process.env. It never runs tests itself.
  *
  * WHY
  *  - Playwright supports multiple environments (prod, qaGe1, qaGe2, staging).
@@ -128,16 +130,19 @@ function loadEnvironmentConfig(selectedEnvironment: string): string {
  *
  * HOW
  *  1. loadEnvironment() reads process.env.test_env (default "qaGe2").
- *  2. loadEnvironmentConfig() rejects anything not in supportedEnvironments.
- *  3. Loads ../environmentConfig/.env.<test_env> via dotenv.config().
+ *  2. loadEnvironmentConfig() rejects anything not in supportedEnvironments
+ *     and validates the selected environment's configuration.
+ *  3. Stores the resolved environment name in process.env.test_env so
+ *     credential lookup uses the same environment as URL configuration.
+ *  4. Loads ../environmentConfig/.env.<test_env> via dotenv.config().
  *     PLAYWRIGHT_ENVIRONMENT_LOAD_LOGGED is used so the dotenv tip is only
  *     printed once across workers.
- *  4. If ../environmentConfig/.env.local exists, loads it as a second layer
+ *  5. If ../environmentConfig/.env.local exists, loads it as a second layer
  *     (local credentials); missing file is fine, parse errors are fatal.
- *  5. For each required URL name (BASE_URL, LOGIN_URL, DASHBOARD_URL):
+ *  6. For each required URL name (BASE_URL, LOGIN_URL, DASHBOARD_URL):
  *     - must be present and non-blank
  *     - must parse via new URL() (catches typos like "htp://")
- *  6. Returns the environment name; playwright.config.ts calls this during
+ *  7. Returns the environment name; playwright.config.ts calls this during
  *     config load so all tests share the same validated env.
  *
  * EXAMPLE

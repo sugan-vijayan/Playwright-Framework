@@ -8,7 +8,7 @@
   "main": "index.js",
   "scripts": {
     "env:qaGe1": "cross-env test_env=qaGe1 npx playwright test 01Loginpage.spec.ts",
-    "env:qaGe2": "cross-env test_env=qaGe2 npx playwright test 01Loginpage.spec.ts",
+    "env:qaGe2": "cross-env test_env=qaGe2 npx playwright test 04LoginpageAuthStorage.spec.ts --project=chromium-authenticated --headed",
     "env:staging": "cross-env test_env=staging npx playwright test 01Loginpage.spec.ts",
     "env:prod": "cross-env test_env=prod npx playwright test 01Loginpage.spec.ts",
     "test:smoke": "npx playwright test --grep @smoke",

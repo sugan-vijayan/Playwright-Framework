@@ -5,7 +5,8 @@
       "command": "npx",
       "args": [
         "playwright",
-        "run-test-mcp-server"
+        "run-test-mcp-server",
+        "--config=playwright.mcp.config.ts"
       ]
     }
   },

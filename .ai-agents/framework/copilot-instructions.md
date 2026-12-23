@@ -6,7 +6,7 @@
 - TestData/ for test data (JSON, CSV)
 - Utlity-Helpers/ for framework utilities
 - CI-PipelineScripts/ for CI/CD integration scripts
-- .ai-agents/agents/ for AI agent definitions
+- .github/agents/ for AI agent definitions
 - .ai-agents/workflow/ for workflow orchestration, prompts, and outputs
 - .ai-agents/framework/ for framework and safety rules
 

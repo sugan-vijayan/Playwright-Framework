@@ -21,6 +21,7 @@ mcp-servers:
     args:
       - playwright
       - run-test-mcp-server
+      - --project=chromium-authenticated
     tools:
       - "*"
 ---

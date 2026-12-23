@@ -2,7 +2,9 @@
 name: playwright-test-planner
 description: Use this agent when you need to create comprehensive test plan for a web application or website
 tools:
+  - read
   - search
+  - edit
   - playwright-test/browser_click
   - playwright-test/browser_close
   - playwright-test/browser_console_messages
@@ -32,6 +34,7 @@ mcp-servers:
     args:
       - playwright
       - run-test-mcp-server
+      - --config=playwright.mcp.config.ts
     tools:
       - "*"
 ---
@@ -77,7 +80,8 @@ You will:
 
 5. **Create Documentation**
 
-   Submit your test plan using `planner_save_plan` tool.
+   <!-- Submit your test plan using `planner_save_plan` tool. -->
+   Save the complete test plan to the exact file path requested by the user (e.g., `.ai-agents/workflow/plans/<STORY-KEY>-plan.md`) using the file creation/edit tool.
 
 **Quality Standards**:
 - Write steps that are specific enough for any tester to follow

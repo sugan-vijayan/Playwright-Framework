@@ -160,8 +160,8 @@ export async function ensureAuthenticated(page: Page,testInfo?: TestInfo): Promi
  *    maps env → env-var prefix (PROD_, QA_GE1_, QA_GE2_, STAGING_) and reads
  *    the real values from process.env (loaded by load-environment.ts,
  *    secrets via .env.local). Same JSON works for every environment.
- *  - test_env must be set for the prefix lookup; loadEnvironment() does NOT
- *    set it — npm scripts / runner / shell must.
+ *  - Credential prefixes use the environment selected by loadEnvironment(),
+ *    which defaults to qaGe2 when no test_env is provided.
  *  - loginAs() is used by credential-matrix specs (MultiUserLogin,
  *    MultiUserWorkflow) which intentionally bypass storageState to test
  *    real logins per user.

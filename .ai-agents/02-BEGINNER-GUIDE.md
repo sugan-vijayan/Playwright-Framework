@@ -601,7 +601,7 @@ Terminal (Orchestrator) → Agent (VS Code Chat or Devin)
    ```
 
    ## Notes ((**Folder Structure Explanation:**
-   - **VS Code Copilot agent list** → `.ai-agents/agents/` (contains `.agent.md` files with frontmatter metadata)
+   - **VS Code Copilot agent list** → `.github/agents/` (contains `.agent.md` files with frontmatter metadata)
    - **Devin Desktop prompts** → `.ai-agents/workflow/prompts/` (contains plain `.md` instruction files)
    - **Why:** VS Code Copilot reads agent definitions from `.agent.md` files to build its dropdown, while Devin Desktop uses markdown prompts that you copy-paste.
    - **Note:** If you only use VS Code Copilot, the prompts folder is optional (only needed for Devin Desktop).))

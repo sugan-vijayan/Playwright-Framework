@@ -5,7 +5,7 @@
  *
  * This script coordinates the AI QA workflow with human approval gates.
  * It can work with:
- * - GitHub Copilot agents in VS Code (.ai-agents/agents/)
+ * - GitHub Copilot agents in VS Code (.github/agents/)
  * - Devin Desktop with custom prompts (.ai-agents/workflow/prompts/)
  *
  * Workflow:
@@ -194,7 +194,7 @@ async function main() {
       
       // Wait for file to appear
       let attempts = 0;
-      const maxAttempts = 30; // 30 seconds timeout
+      const maxAttempts = 900; // 900 seconds timeout
       while (!fs.existsSync(analyzerFile) && attempts < maxAttempts) {
         await new Promise(resolve => setTimeout(resolve, 1000));
         attempts++;
@@ -267,7 +267,7 @@ async function main() {
       
       // Wait for file to appear
       let attempts = 0;
-      const maxAttempts = 30; // 30 seconds timeout
+      const maxAttempts = 900; // 900 seconds timeout
       while (!fs.existsSync(planFile) && attempts < maxAttempts) {
         await new Promise(resolve => setTimeout(resolve, 1000));
         attempts++;
@@ -332,7 +332,7 @@ async function main() {
 
     // Ask if user wants auto-load or manual paste
     const explorerAutoLoad = await question('Auto-load exploration output from file? (yes/no): ');
-    let explorerFile = path.join(REPORTS_DIR, `${jiraKey}-exploration.md`);
+    let explorerFile = path.join(REPORTS_DIR, `${jiraKey}-explorer.md`);
 
     if (explorerAutoLoad.toLowerCase() === 'yes') {
       logInfo('Waiting for agent to write exploration output to file...');
@@ -342,7 +342,7 @@ async function main() {
       
       // Wait for file to appear
       let attempts = 0;
-      const maxAttempts = 30; // 30 seconds timeout
+      const maxAttempts = 900; // 900 seconds timeout
       while (!fs.existsSync(explorerFile) && attempts < maxAttempts) {
         await new Promise(resolve => setTimeout(resolve, 1000));
         attempts++;

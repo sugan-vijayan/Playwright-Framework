@@ -1,6 +1,6 @@
 # Safety and Permission Rules (Mandatory)
 
-These rules apply to all AI agents in `.ai-agents/agents/` and workflows in `.ai-agents/workflow/`.
+These rules apply to all AI agents in `.github/agents/` and workflows in `.ai-agents/workflow/`.
 
 ## Permission Before Action
 - Before creating, modifying, renaming or deleting ANY file, state exactly what you will do (file path and a one-line summary) and wait for explicit approval from the human.

@@ -30,6 +30,12 @@ npm run qa:workflow
 ### Step 2: Jira Story Analysis
 
 **Terminal asks:** `Auto-fetch story from Jira using API? (yes/no)`
+# if vscode - after selecting the agent, type: "Analyze PTR-30 for environment qaGe2" and press Enter.
+# in devin - type @01-jira-story-analyzer.md and type "Analyze PTR-30 for environment qaGe2."
+# or 
+ Analyze PTR-30 for environment qaGe2.
+ Read .ai-agents/workflow/reports/PTR-30-jira-story.md
+ Save the full report to .ai-agents/workflow/reports/PTR-30-analyzer.md
 
 **Option A: Auto-Fetch (Recommended)**
 - Type: `yes`
@@ -52,12 +58,6 @@ npm run qa:workflow
 - Provide the story content (either from file or paste manually)
 
 **Terminal asks:** `Auto-load analyzer output from file? (yes/no)`
-# if vscode - after selecting the agent, type: "Analyze PTR-30 for environment qaGe2" and press Enter.
-# in devin - type @01-jira-story-analyzer.md and type "Analyze PTR-30 for environment qaGe2."
-# or 
- Analyze PTR-30 for environment qaGe2.
- Read .ai-agents/workflow/reports/PTR-30-jira-story.md
- Save the full report to .ai-agents/workflow/reports/PTR-30-analyzer.md
 
 
 **Option A: Auto-Load (Recommended)**
@@ -261,7 +261,7 @@ git push
 ## 📚 **Related Documentation**
 
 - **Beginner's Guide:** `.ai-agents/BEGINNER-GUIDE.md` - Detailed explanations
-- **Agent Definitions:** `.ai-agents/agents/` - Individual agent configs
+- **Agent Definitions:** `.github/agents/` - Individual agent configs
 - **Safety Rules:** `.ai-agents/framework/safety-rules.md` - Security guidelines
 
 ---

@@ -17,6 +17,7 @@ tools:
   - playwright-test/browser_take_screenshot
   - playwright-test/browser_type
   - playwright-test/browser_wait_for
+  - playwright-test/planner_setup_page
 model: Claude Sonnet 4.6
 mcp-servers:
   playwright-test:
@@ -25,6 +26,7 @@ mcp-servers:
     args:
       - playwright
       - run-test-mcp-server
+      - --project=chromium-authenticated
     tools:
       - "*"
 ---
@@ -135,3 +137,8 @@ See .ai-agents/framework/safety-rules.md for the complete safety and permission 
 - Never use production URLs
 - Never perform destructive actions
 - Never handle credentials directly
+
+## Mandatory Full-Plan Exploration
+- Read ALL scenarios (`@smoke` and `@regression`) in `<JIRA_KEY>-plan.md` before finishing exploration.
+- Capture and verify selectors for EVERY scenario in the plan (including filter inputs, secondary actions, and navigation controls), not just the first happy-path flow.
+
