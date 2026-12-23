@@ -26,7 +26,7 @@ mcp-servers:
     args:
       - playwright
       - run-test-mcp-server
-      - --project=chromium-authenticated
+      - --config=playwright.mcp.config.ts
     tools:
       - "*"
 ---
@@ -75,6 +75,7 @@ For each scenario in the test plan:
 - Note any custom components that need special handling
 
 # Output Format
+Save the complete exploration report to `.ai-agents/workflow/reports/<JIRA_KEY>-exploration.md`.
 
 For each explored scenario, provide:
 
@@ -141,4 +142,3 @@ See .ai-agents/framework/safety-rules.md for the complete safety and permission 
 ## Mandatory Full-Plan Exploration
 - Read ALL scenarios (`@smoke` and `@regression`) in `<JIRA_KEY>-plan.md` before finishing exploration.
 - Capture and verify selectors for EVERY scenario in the plan (including filter inputs, secondary actions, and navigation controls), not just the first happy-path flow.
-

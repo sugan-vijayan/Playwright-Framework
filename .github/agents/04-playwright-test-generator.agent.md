@@ -2,6 +2,7 @@
 name: playwright-test-generator
 description: 'Use this agent when you need to create automated browser tests using Playwright Examples: <example>Context: User wants to generate a test for the test plan item. <test-suite><!-- Verbatim name of the test spec group w/o ordinal like "Multiplication tests" --></test-suite> <test-name><!-- Name of the test case without the ordinal like "should add two numbers" --></test-name> <test-file><!-- Name of the file to save the test into, like tests/multiplication/should-add-two-numbers.spec.ts --></test-file> <seed-file><!-- Seed file path from test plan --></seed-file> <body><!-- Test case content including steps and expectations --></body></example>'
 tools:
+  - read
   - search
   - edit
   - playwright-test/browser_click
@@ -31,7 +32,7 @@ mcp-servers:
     args:
       - playwright
       - run-test-mcp-server
-      - --project=chromium-authenticated
+      - --config=playwright.mcp.config.ts
     tools:
       - "*"
 ---
@@ -48,8 +49,6 @@ application behavior.
   - Use the step description as the intent for each Playwright tool call.
 - Retrieve generator log via `generator_read_log`
 - Immediately after reading the test log, invoke `generator_write_test` with the generated source code
-  - File should contain single test
-  - File name must be fs-friendly scenario name
   - Test must be placed in a describe matching the top-level test plan item
   - Test title must match the scenario name
   - Includes a comment with the step text before each step execution. Do not duplicate comments if step requires
@@ -78,7 +77,7 @@ application behavior.
    // seed: tests/seed.spec.ts
 
    test.describe('Adding New Todos', () => {
-     test('Add Valid Todo', async ({ page }) => {
+     test('PTR-123 [Scenario 1.1] - Add Valid Todo', async ({ page }) => {
        // 1. Click in the "What needs to be done?" input field
        await page.click(...);
 
@@ -98,7 +97,7 @@ application behavior.
 - Do not use waitForTimeout or networkidle.
 - If a step or expected result is ambiguous or missing, stop and report what is unclear instead of guessing.
 - Apply @smoke or @regression tags as specified in the test plan scenario.
-- Test titles must include the Jira/Xray test key (e.g., "PTR-123 - description").
+- Test titles must include the Jira/Xray test key and Scenario ID (e.g., "PTR-123 [Scenario 1.1] - description").
 
 # Output Format (File-Based Communication)
 - Write the generated test code to the tests/ directory
@@ -135,7 +134,7 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 
 ## Navigation Pattern
 - Use `ENVs.LOGIN_URL`, `ENVs.DASHBOARD_URL`, etc. from env.ts
-- In beforeEach: `await page.goto(ENVs.LOGIN_URL, { waitUntil: "domcontentloaded" })`
+- In beforeEach: `await page.goto(ENVs.LOGIN_URL, { waitUntil: "domcontentloaded" })` (or `ENVs.DASHBOARD_URL` for authenticated `storageState` tests)
 - Never hardcode absolute URLs
 
 ## Fixture Usage
@@ -158,7 +157,7 @@ test.describe("Feature Name", () => {
     });
   });
 
-  test("PTR-123 - test description", { tag: '@smoke' }, async ({ pageObjects }) => {
+  test("PTR-123 [Scenario 1.1] - test description", { tag: '@smoke' }, async ({ pageObjects }) => {
     await pageObjects.loginPage.loginApplication(username, password);
     await pageObjects.homePage.expectDashboard();
   });
@@ -189,7 +188,7 @@ Always use our Page Objects and `pageObjects` fixture directly—never generate 
 
 # Safety and Permission Rules
 
-See .github/safety-rules.md for the complete safety and permission rules. Key points:
+See .ai-agents/framework/safety-rules.md for the complete safety and permission rules. Key points:
 - Ask for approval before any file creation/modification
 - Never delete files on your own
 - Never guess or invent information
@@ -199,5 +198,4 @@ See .github/safety-rules.md for the complete safety and permission rules. Key po
 - Read EVERY scenario ID in `<JIRA_KEY>-plan.md` (both `@smoke` and `@regression`).
 - Generate `test()` blocks covering ALL planned scenarios from `<JIRA_KEY>-plan.md` in a single run—do NOT stop after generating only one `@smoke` scenario.
 - List the mapped scenario IDs in comments above each `test()` block (e.g., `// scenario: 1.3`, `// scenario: 2.2`).
-- Only skip a scenario if its selectors are missing from `<JIRA_KEY>-explorer.md`, and explicitly document any skipped scenario in `<JIRA_KEY>-generator.md`.
-
+- Only skip a scenario if its selectors are missing from `<JIRA_KEY>-explor.md`, and explicitly document any skipped scenario in `<JIRA_KEY>-generator.md`.

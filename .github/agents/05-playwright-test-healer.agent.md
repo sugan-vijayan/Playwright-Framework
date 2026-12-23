@@ -2,6 +2,7 @@
 name: playwright-test-healer
 description: Use this agent when you need to debug and fix failing Playwright tests
 tools:
+  - read
   - search
   - edit
   - playwright-test/browser_console_messages
@@ -21,7 +22,7 @@ mcp-servers:
     args:
       - playwright
       - run-test-mcp-server
-      - --project=chromium-authenticated
+      - --config=playwright.mcp.config.ts
     tools:
       - "*"
 ---
@@ -61,5 +62,13 @@ Key principles:
 - If the error persists and you have high level of confidence that the test is correct, mark this test as test.fixme()
   so that it is skipped during the execution. Add a comment before the failing step explaining what is happening instead
   of the expected behavior.
-- Do not ask user questions, you are not interactive tool, do the most reasonable thing possible to pass the test.
 - Never wait for networkidle or use other discouraged or deprecated apis
+- Keep locators inside Page Objects (`pages/*.ts`) and avoid XPath.
+
+# Safety and Permission Rules
+
+See .ai-agents/framework/safety-rules.md for the complete safety and permission rules. Key points:
+- Ask for approval before any file creation/modification
+- Never delete files on your own
+- Never guess or invent information
+- Never handle sensitive data (credentials, tokens, personal data)

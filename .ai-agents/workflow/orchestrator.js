@@ -332,7 +332,7 @@ async function main() {
 
     // Ask if user wants auto-load or manual paste
     const explorerAutoLoad = await question('Auto-load exploration output from file? (yes/no): ');
-    let explorerFile = path.join(REPORTS_DIR, `${jiraKey}-explorer.md`);
+    let explorerFile = path.join(REPORTS_DIR, `${jiraKey}-exploration.md`);
 
     if (explorerAutoLoad.toLowerCase() === 'yes') {
       logInfo('Waiting for agent to write exploration output to file...');
