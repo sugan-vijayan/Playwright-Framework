@@ -37,9 +37,9 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 - Tags are added in the test options: { tag: '@smoke' }
 
 ### Test Naming
-- Test titles must include the Jira/Xray test key (e.g., "PTR-123 - description")
-- Before Xray assigns a Test key, format each title as "<STORY_KEY> [Scenario <SCENARIO_ID>] - <brief description>" (for example, "PTR-30 [Scenario 1.1] - Add Valid Todo").
-- After Xray creates the Test and returns its key for that scenario, the Xray integration step updates the title to "<XRAY_TEST_KEY> - <brief description>" (for example, "PTR-37 - Add Valid Todo"). Keep the scenario ID comment above the test for traceability. Never guess or predict Xray keys.
+- Always format each title as "<STORY_KEY> [Scenario <SCENARIO_ID>] - <brief description>" (for example, "PTR-30 [Scenario 1.1] - Add Valid Todo"), before and after Xray assigns a Test key.
+- Never put an Xray Test key in the title or change the title when Xray returns a key.
+- Keep the scenario ID comment above the test for traceability. Store the real Xray key separately in `.ai-agents/workflow/xray-test-mappings.json`; never guess or predict Xray keys.
 - Use descriptive names that explain what is being tested
 
 ### Assertions

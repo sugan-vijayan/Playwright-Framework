@@ -11,11 +11,12 @@
  * Workflow:
  * 1. Jira Story Analyzer → Approval →
  * 2. Test Planner → Approval →
- * 3. App Explorer → Approval →
- * 4. Test Generator → Approval →
- * 5. Test Healer → Approval →
- * 6. Xray Integration → Approval →
- * 7. Human commits and pushes code
+ * 3. Read-only Xray Coverage Review → Approval →
+ * 4. App Explorer → Approval →
+ * 5. Test Generator → Approval →
+ * 6. Test Healer → Approval →
+ * 7. Xray Integration → Approval →
+ * 8. Human commits and pushes code
  */
 
 const fs = require('fs');
@@ -313,14 +314,45 @@ async function main() {
       }
     }
 
-    const planReviewApproved = await requestApproval('Review the test plan. Continue to app exploration?');
+    const planReviewApproved = await requestApproval('Review the test plan. Continue to Xray coverage review?');
     if (!planReviewApproved) {
       logWarning('Workflow cancelled by user');
       process.exit(0);
     }
 
-    // Step 3: App Explorer
-    logStep(3, 'Application Exploration');
+    // Step 3: Read-only Xray Coverage Review
+    logStep(3, 'Read-only Xray Coverage Review');
+    const coverageReportFile = path.join(REPORTS_DIR, `${jiraKey}-xray-coverage.md`);
+    logInfo(`Run: npm run jira:coverage -- ${jiraKey}`);
+    logInfo(`Review and update every scenario in: ${coverageReportFile}`);
+    logInfo('Compare Test steps and expected results, not just titles. Resolve ambiguous, partial, or duplicate matches before continuing.');
+    logInfo('Set each scenario disposition to Covered or Missing only after review, and record the supporting Test key(s) and evidence.');
+    const coverageReviewApproved = await requestApproval('Has the coverage report been generated and reviewed, with every scenario disposition resolved?');
+    if (!coverageReviewApproved) {
+      logWarning('Workflow cancelled by user');
+      process.exit(0);
+    }
+    if (!fs.existsSync(coverageReportFile)) {
+      logError(`Coverage report not found: ${coverageReportFile}`);
+      logInfo(`Run npm run jira:coverage -- ${jiraKey} and review the report before continuing.`);
+      process.exit(1);
+    }
+    const coverageReport = fs.readFileSync(coverageReportFile, 'utf8');
+    const unresolvedCoverageStatuses = ['To review', 'Partial', 'Duplicate', 'Unclear'];
+    const unresolvedStatus = unresolvedCoverageStatuses.find(status =>
+      coverageReport.includes(`| ${status} |`)
+    );
+    if (unresolvedStatus) {
+      logError(`Coverage report still contains scenarios marked "${unresolvedStatus}". Resolve them to Covered or Missing, with evidence, before continuing.`);
+      process.exit(1);
+    }
+    workflowState.steps.coverage = {
+      status: 'completed',
+      output: coverageReportFile
+    };
+
+    // Step 4: App Explorer
+    logStep(4, 'Application Exploration');
     logInfo('The app-explorer agent will explore the application using Playwright MCP.');
     logInfo('It will identify page elements, navigation flows, and interaction patterns.');
 
@@ -395,8 +427,8 @@ async function main() {
       process.exit(0);
     }
 
-    // Step 4: Test Generator
-    logStep(4, 'Test Generation');
+    // Step 5: Test Generator
+    logStep(5, 'Test Generation');
     logInfo('The test-generator agent will generate Playwright test code.');
     logInfo('It will use the test plan and exploration results to create tests.');
 
@@ -415,8 +447,8 @@ async function main() {
       process.exit(0);
     }
 
-    // Step 5: Test Healer
-    logStep(5, 'Test Healing (Optional)');
+    // Step 6: Test Healer
+    logStep(6, 'Test Healing (Optional)');
     logInfo('The test-healer agent will debug and fix any failing Playwright tests.');
     logInfo('It will update selectors, fix assertions, and iterate until tests pass.');
 
@@ -435,10 +467,13 @@ async function main() {
       process.exit(0);
     }
 
-    // Step 6: Xray Integration
-    logStep(5, 'Xray Integration');
-    logInfo('The xray-integration agent will create test cases in Xray via API.');
-    logInfo('It will link test cases to the Jira story and apply appropriate tags.');
+    // Step 7: Xray Integration
+    logStep(7, 'Xray Integration');
+    logInfo('The xray-integration agent will reuse reviewed existing Test keys and create only approved missing Tests.');
+    logInfo(`It must use the reviewed coverage report: ${coverageReportFile}`);
+    logInfo('It will save approved Xray keys in the mapping file while keeping Playwright titles unchanged.');
+    const xrayMappingFile = path.join(WORKFLOW_DIR, 'xray-test-mappings.json');
+    logInfo(`Required CI mapping file: ${xrayMappingFile}`);
 
     const xrayRunApproved = await requestApproval('Ready to run xray-integration?');
     if (!xrayRunApproved) {
@@ -446,8 +481,8 @@ async function main() {
       process.exit(0);
     }
 
-    logInfo('Please run the 06-xray-integration agent with the test plan.');
-    logInfo('Make sure XRAY_CLIENT_ID, XRAY_CLIENT_SECRET, and JIRA credentials are set as environment variables.');
+    logInfo('Please run the 06-xray-integration agent with the test plan, coverage report, and generated spec files.');
+    logInfo('The configured xray-integration agent has workspace search/edit tools only; use an authorized API-capable runner for remote Xray changes.');
     logInfo('The agent should write output to .ai-agents/workflow/reports/<key>-xray.md');
 
     const xrayReviewApproved = await requestApproval('Review the Xray integration results. Continue to final steps?');
@@ -455,13 +490,23 @@ async function main() {
       logWarning('Workflow cancelled by user');
       process.exit(0);
     }
+    if (!fs.existsSync(xrayMappingFile)) {
+      logError(`Xray mapping file not found: ${xrayMappingFile}`);
+      process.exit(1);
+    }
+    workflowState.steps.xray = {
+      status: 'completed',
+      output: xrayMappingFile
+    };
 
     // Step 7: Final Instructions
-    logStep(7, 'Final Steps');
+    logStep(8, 'Final Steps');
     logSuccess('Agent workflow completed!');
     logInfo('Next steps (manual):');
     console.log('  1. Review all generated files:');
     console.log(`     - Test plan: ${planFile}`);
+    console.log(`     - Xray coverage review: ${coverageReportFile}`);
+    console.log(`     - Xray Test-key mapping: ${xrayMappingFile}`);
     console.log(`     - Exploration: ${explorerFile}`);
     console.log('     - Generated tests: tests/ directory');
     console.log('  2. Make any necessary adjustments');

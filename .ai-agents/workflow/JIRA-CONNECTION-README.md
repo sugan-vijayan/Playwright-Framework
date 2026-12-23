@@ -1,0 +1,74 @@
+# Jira/Xray Connection Options
+
+This note describes two ways to access Jira/Xray for the QA workflow. Use it to record the team's decision and implementation notes. Never put passwords, API tokens, client secrets, or other credentials in this file.
+
+## What the workflow needs
+
+- **Point 2 - Check existing coverage:** Read the Tests linked to a story, compare their steps and expected results with the approved plan, and map existing Tests to scenario IDs.
+- **Later Xray integration:** Create Xray Tests only for approved scenarios that are not already covered, capture the Test keys returned by Jira/Xray, and map each key to its scenario ID.
+- Use the confirmed scenario-to-Test mapping to update Playwright titles and import results.
+
+## Option 1: Copilot Atlassian Rovo connector
+
+Copilot connects to Atlassian through its connector flow. The user signs in and approves the access requested by the connector. Access is delegated through the connected Atlassian identity and is limited by the permissions granted and the account's Jira permissions.
+
+**Good fit for:** Interactive, user-driven Jira lookups such as reviewing story coverage.
+
+**Considerations:**
+
+- Review the consent screen and organization policy before approving access.
+- Do not enter credentials in chat. Sign in only through the provider's authentication page.
+- Connector access is not the same as sharing a password, but it can access permitted data as the connected identity.
+- Confirm with the organization administrator whether the connector is approved and how access can be revoked.
+- This is not automatically available to unattended CI jobs.
+
+**Current status:** No Atlassian connection was completed in this session.
+
+## Option 2: Organization-managed API or MCP integration
+
+An administrator can provide an approved integration for team use. This may be a managed MCP server or a direct API integration using a dedicated technical identity. Grant only the permissions needed for the task.
+
+**Good fit for:** Repeatable team workflows and automation, including CI jobs.
+
+**Access guidance:**
+
+- For Point 2, start with read-only access to the relevant Jira project, issue links, and Xray Test coverage.
+- Grant create/link permissions only when the team approves the later workflow that creates missing Tests.
+- Use a dedicated service account or approved OAuth application; avoid a shared personal account.
+- The local lookup expects `JIRA_BASE_URL`, `JIRA_USER_EMAIL`, `JIRA_API_TOKEN`, `XRAY_CLIENT_ID`, and `XRAY_CLIENT_SECRET`. It loads local values from the ignored `environmentConfig/.env.local` file or uses environment-injected values. Set `XRAY_GRAPHQL_URL` only if your Xray tenant uses a region-specific endpoint.
+- Store tokens and client secrets in an approved secret manager or CI environment secrets. Never commit them or paste them into chat.
+- Follow organization requirements for approval, audit logging, expiry, and credential rotation.
+
+## What this repository currently supports
+
+- `.ai-agents/workflow/jira-fetcher.js` fetches Jira story details. It does not search for linked Xray Tests or determine scenario coverage.
+- `CI-PipelineScripts/3-Upload_xray.js` imports Playwright JUnit results into Xray. It does not search existing Tests or create them.
+- The Xray agent files describe the intended workflow, but their instructions alone do not provide live Jira/Xray credentials or API access.
+- `.ai-agents/workflow/jira-coverage-fetcher.js` performs read-only Jira issue-link and Xray requirement-coverage lookups, fetches matched Test definitions and steps through Xray GraphQL, and writes an evidence report for human coverage review.
+
+Run the lookup from the repository root with:
+
+```sh
+npm run jira:coverage -- PTR-30
+```
+
+The report is written to `.ai-agents/workflow/reports/PTR-30-xray-coverage.md`. Review it locally for confidential test data before sharing it. The script does not create, edit, or link Jira/Xray issues; it leaves coverage verdicts for human review.
+
+## Suggested coverage review output
+
+For each planned scenario, record:
+
+| Scenario ID | Existing Xray Test key(s) | Coverage | Evidence / question |
+|---|---|---|---|
+| Example: 1.1 | Example: PTR-37 | Covered / Partial / Missing / Duplicate / Unclear | Explain the match or what needs review |
+
+Do not treat similar titles as proof of coverage. Compare the Test steps and expected results with the approved scenario. Ask for human review when the match is ambiguous. Point 2 is read-only: do not create or modify Xray Tests during the review.
+
+## Team decision and notes
+
+- **Evaluation order:** Considered the Copilot Atlassian Rovo connector first; the connection was not completed. Proceeding with the organization-managed API option.
+- **Selected option:** Option 2 - framework API automation. Start with a read-only Jira/Xray coverage lookup.
+- **Approved by / team:** TBD
+- **Required access scope:** TBD
+- **Integration owner:** TBD
+- **Implementation notes:** Add non-sensitive decisions and setup notes here.

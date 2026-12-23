@@ -1,7 +1,12 @@
 const fs = require('node:fs');
+const path = require('node:path');
 
 const XRAY_AUTH_URL = 'https://xray.cloud.getxray.app/api/v2/authenticate';
 const XRAY_IMPORT_URL = 'https://xray.cloud.getxray.app/api/v2/import/execution/junit';
+const DEFAULT_MAPPING_FILE = path.resolve(
+  __dirname,
+  '../.ai-agents/workflow/xray-test-mappings.json',
+);
 
 function getXmlAttribute(attributes, name) {
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -9,9 +14,77 @@ function getXmlAttribute(attributes, name) {
   return match ? match[2] : undefined;
 }
 
-function addXrayTestKeys(junitXml, projectKey) {
+function loadXrayTestMappings(filePath = DEFAULT_MAPPING_FILE) {
+  if (!fs.existsSync(filePath)) {
+    return {};
+  }
+
+  let mappings;
+  try {
+    mappings = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    throw new Error(`Could not read Xray scenario mapping file: ${error.message}`);
+  }
+
+  if (!mappings || typeof mappings !== 'object' || Array.isArray(mappings)) {
+    throw new Error('Xray scenario mapping file must contain a JSON object.');
+  }
+
+  return mappings;
+}
+
+function getXrayTestKey(testTitle, projectKey, mappings, existingTestKey) {
   const escapedProjectKey = projectKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const scenarioPattern = new RegExp(
+    `\\b(${escapedProjectKey}-\\d+)\\s+\\[Scenario\\s+(\\d+(?:\\.\\d+)*)\\]`,
+    'i',
+  );
+  const scenarioMatch = testTitle.match(scenarioPattern);
   const testKeyPattern = new RegExp(`\\b${escapedProjectKey}-\\d+\\b`, 'i');
+
+  if (!scenarioMatch) {
+    const titleKeys = testTitle.match(
+      new RegExp(testKeyPattern.source, 'ig'),
+    );
+    const existingKeyMatch =
+      existingTestKey && existingTestKey.match(testKeyPattern);
+    const legacyTestKey =
+      (titleKeys && titleKeys[titleKeys.length - 1]) ||
+      (existingKeyMatch && existingKeyMatch[0]);
+    if (!legacyTestKey) {
+      throw new Error(
+        `Test title has no Xray mapping or legacy test key: "${testTitle}".`,
+      );
+    }
+    return legacyTestKey.toUpperCase();
+  }
+
+  const storyKey = scenarioMatch[1].toUpperCase();
+  const scenarioId = scenarioMatch[2];
+  const scenarioMappings = mappings[storyKey];
+  const testKey = scenarioMappings && scenarioMappings[scenarioId];
+  const mappedTestKeyPattern = new RegExp(`^${escapedProjectKey}-\\d+$`, 'i');
+  if (
+    typeof testKey !== 'string' ||
+    !mappedTestKeyPattern.test(testKey)
+  ) {
+    throw new Error(
+      `No valid Xray Test key is mapped for ${storyKey} / Scenario ${scenarioId}. Update the Xray scenario mapping file; no results were uploaded.`,
+    );
+  }
+
+  return testKey.toUpperCase();
+}
+
+function addXrayTestKeys(junitXml, projectKey, xrayTestMappings) {
+  if (
+    !xrayTestMappings ||
+    typeof xrayTestMappings !== 'object' ||
+    Array.isArray(xrayTestMappings)
+  ) {
+    throw new Error('A valid Xray scenario mapping object is required.');
+  }
+
   let testCaseCount = 0;
   let mappedTestCaseCount = 0;
 
@@ -30,18 +103,14 @@ function addXrayTestKeys(junitXml, projectKey) {
       const testKeyProperty = propertyTags.find((tag) => getXmlAttribute(tag, 'name') === 'test_key');
       const existingTestKey = testKeyProperty && getXmlAttribute(testKeyProperty, 'value');
       const name = getXmlAttribute(attributes, 'name') || '';
-      const titleKeyMatch = name.match(testKeyPattern);
-      const testKey = titleKeyMatch
-        ? titleKeyMatch[0].toUpperCase()
-        : existingTestKey && existingTestKey.match(testKeyPattern)
-          ? existingTestKey.toUpperCase()
-          : undefined;
-
-      if (!testKey) {
-        return testCase;
-      }
+      const testKey = getXrayTestKey(
+        name,
+        projectKey,
+        xrayTestMappings,
+        existingTestKey,
+      );
       if (existingTestKey && existingTestKey.toUpperCase() !== testKey) {
-        throw new Error(`JUnit testcase key mismatch: title has ${testKey}, property has ${existingTestKey}.`);
+        throw new Error(`JUnit testcase key mismatch: mapping has ${testKey}, property has ${existingTestKey}.`);
       }
 
       mappedTestCaseCount += 1;
@@ -63,7 +132,7 @@ function addXrayTestKeys(junitXml, projectKey) {
   }
   if (mappedTestCaseCount !== testCaseCount) {
     throw new Error(
-      `Xray import cancelled: ${testCaseCount - mappedTestCaseCount} of ${testCaseCount} JUnit testcases do not have a ${projectKey}-<number> key. Add the key to each test title; no results were uploaded.`,
+      `Xray import cancelled: ${testCaseCount - mappedTestCaseCount} of ${testCaseCount} JUnit testcases could not be mapped to an Xray Test. No results were uploaded.`,
     );
   }
 
@@ -88,9 +157,12 @@ async function authenticate(clientId, clientSecret) {
   return token.replace(/^"|"$/g, '');
 }
 
-async function uploadJunitReport({ filePath, projectKey, token, testExecutionKey }) {
-  const report = addXrayTestKeys(fs.readFileSync(filePath, 'utf8'), projectKey);
-
+async function uploadJunitReport({
+  report,
+  projectKey,
+  token,
+  testExecutionKey,
+}) {
   const url = new URL(XRAY_IMPORT_URL);
   url.searchParams.set('projectKey', projectKey);
   if (testExecutionKey) {
@@ -119,6 +191,8 @@ async function main() {
   const projectKey = process.env.XRAY_PROJECT_KEY;
   const testExecutionKey = process.env.XRAY_TEST_EXECUTION_KEY;
   const filePath = process.env.XRAY_JUNIT_FILE || 'test-results/junit-results.xml';
+  const mappingFile =
+    process.env.XRAY_TEST_MAPPING_FILE || DEFAULT_MAPPING_FILE;
 
   if (!clientId || !clientSecret) {
     throw new Error('Set XRAY_CLIENT_ID and XRAY_CLIENT_SECRET GitHub repository secrets.');
@@ -130,9 +204,15 @@ async function main() {
     throw new Error(`JUnit report not found: ${filePath}`);
   }
 
+  const xrayTestMappings = loadXrayTestMappings(mappingFile);
+  const report = addXrayTestKeys(
+    fs.readFileSync(filePath, 'utf8'),
+    projectKey,
+    xrayTestMappings,
+  );
   const token = await authenticate(clientId, clientSecret);
   const result = await uploadJunitReport({
-    filePath,
+    report,
     projectKey,
     token,
     testExecutionKey,
@@ -154,7 +234,7 @@ if (require.main === module) {
   });
 }
 
-module.exports = { addXrayTestKeys };
+module.exports = { addXrayTestKeys, loadXrayTestMappings };
 
 
 /*
@@ -187,18 +267,15 @@ module.exports = { addXrayTestKeys };
  *
  *    Returns match[2] → the attribute's value.
  *
- * 3. Line 14 — Find the Jira test-key pattern (e.g. PTR-101)
- *    new RegExp(`\\b${escapedProjectKey}-\\d+\\b`, 'i')
- *    → builds e.g. \bPTR-\d+\b
+ * 3. getMappedXrayTestKey() finds the story key and scenario ID in each
+ *    title, then resolves the actual Xray Test key from the mapping object.
  *
  *      \b      word boundary — won't match inside "XPTR-1"
  *      PTR-    the literal project key
  *      \d+     one or more digits
  *      \b      word boundary at the end
  *
- *    Matches PTR-101, PTR-9999 — used to find the test key in titles.
- *
- * 4. Line 19 — Match whole <testcase> elements (the big replace regex)
+ * 4. Match whole <testcase> elements (the big replace regex)
  *    /<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g
  *
  *      <testcase\b            opening tag (\b stops <testcases> matching)
@@ -211,21 +288,21 @@ module.exports = { addXrayTestKeys };
  *
  *    The callback then rebuilds each testcase with the injected property.
  *
- * 5. Line 23 — Find the <properties> block
+ * 5. Find the <properties> block
  *    /<properties\b[^>]*>([\s\S]*?)<\/properties>/i
  *
  *    Same lazy [\s\S]*? trick — captures everything between
  *    <properties> and </properties> so the test_key <property> tag can be
  *    inserted right before the closing tag.
  *
- * 6. Line 29 — Find <property ...> tags
+ * 6. Find <property ...> tags
  *    /<property\b[^>]*>/gi
  *
  *    Grabs each self-contained <property name="..." value="..."/> tag
  *    (/gi = global + case-insensitive) so an existing test_key can be
  *    detected instead of duplicated.
  *
- * 7. Line 88 — Strip quotes from the auth token
+ * 7. Strip quotes from the auth token
  *    token.replace(/^"|"$/g, '')
  *
  *      ^"   double-quote at the START of the string
@@ -244,35 +321,34 @@ module.exports = { addXrayTestKeys };
  * ──────────────────────────────────────────────────────────────────────────
  *
  * WHAT
- *  - Standalone Node script (CommonJS): reads the Playwright JUnit XML
- *    report, maps each <testcase> to an Xray test key (e.g. PTR-123),
- *    authenticates to Xray Cloud, and imports the results.
+ *  - Standalone Node script (CommonJS): reads Playwright JUnit XML and the
+ *    checked-in scenario-to-Xray-key mapping, then imports results to Xray.
  *  - Runs AFTER `npx playwright test` produces test-results/junit-results.xml
  *    (the junit reporter is configured in playwright.config.ts).
  *
  * WHY
  *  - Xray Cloud imports JUnit natively, but it needs each test linked to a
  *    Jira/Xray test issue via a <property name="test_key" .../> tag.
- *  - Playwright test titles already contain keys like "PTR-101: ...", so this
- *    script scrapes the key from the title and injects the property — no
- *    test code changes needed.
- *  - FAIL-FAST BY DESIGN: if ANY testcase lacks a <projectKey>-<number> key,
- *    the whole upload is cancelled (partial results would corrupt the Xray
- *    run). Same for title/property key mismatches.
+ *  - Titles keep the Jira story key and scenario ID. The mapping file
+ *    supplies the actual Xray Test key, which is injected as a JUnit property.
+ *  - FAIL-FAST BY DESIGN: if ANY testcase lacks a valid scenario mapping, the
+ *    whole upload is cancelled; no partial results are uploaded.
  *
  * HOW — STEP BY STEP
  *  1. main() reads env vars: XRAY_CLIENT_ID, XRAY_CLIENT_SECRET (API creds),
  *     XRAY_PROJECT_KEY (Jira project, e.g. PTR), optional
  *     XRAY_TEST_EXECUTION_KEY (to add results into an existing Xray run),
- *     XRAY_JUNIT_FILE (defaults to test-results/junit-results.xml).
- *     Missing creds/project or missing XML file → throw before any network call.
+ *     XRAY_JUNIT_FILE (defaults to test-results/junit-results.xml), and
+ *     optional XRAY_TEST_MAPPING_FILE (defaults to the checked-in mapping).
+ *     Missing credentials, project, report, or mapping → throw before upload.
  *  2. authenticate() POSTs client_id/client_secret to the Xray auth API,
  *     returns a Bearer token (response text is unquoted).
  *  3. addXrayTestKeys() rewrites the JUnit XML:
  *     - regex-scans every <testcase> element
  *     - getXmlAttribute() pulls name=/value= attrs safely (handles quotes)
- *     - finds a <PROJECT>-\d+ key in the testcase NAME first, else falls back
- *       to an existing test_key property; both present but different → throw
+ *     - finds the story/scenario pair in the testcase NAME and looks up its
+ *       Xray Test key in the mapping file
+ *     - rejects missing mappings and mismatched existing test_key properties
  *     - injects <property name="test_key" value="KEY"/> into <properties>
  *       (creates the block if missing)
  *     - counts testcases; zero found or any unmapped → throw, no upload
@@ -288,8 +364,8 @@ module.exports = { addXrayTestKeys };
  *    addXrayTestKeys is exported for unit tests.
  *  - getXmlAttribute escapes regex chars in the attr name before matching —
  *    prevents regex injection from unexpected attribute names.
- *  - The project key is escaped before building testKeyPattern, so keys like
- *    "P+TR" can't break the regex.
+ *  - Both story and Xray Test keys are validated against the configured
+ *    project key before the JUnit property is written.
  *
  * CALLERS
  *  - CI pipeline / npm script runs it after Playwright (check package.json

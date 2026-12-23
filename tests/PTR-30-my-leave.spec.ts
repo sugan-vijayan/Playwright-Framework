@@ -17,7 +17,7 @@ test.describe("PTR-30 My Leave", () => {
 
   // scenario: 1.3
   test(
-    "PTR-30 - Verify direct Dashboard journey",
+    "PTR-30 [Scenario 1.3] - Verify direct Dashboard journey",
     { tag: "@smoke" },
     async ({ pageObjects }) => {
       // 1. Confirm the pre-authenticated session opened the Dashboard.
@@ -42,7 +42,7 @@ test.describe("PTR-30 My Leave", () => {
 
   // scenario: 2.2
   test(
-    "PTR-30 - Verify default filter state remains unchanged",
+    "PTR-30 [Scenario 2.2] - Verify default filter state remains unchanged",
     { tag: "@regression" },
     async ({ pageObjects }) => {
       // 1. Navigate from the Dashboard to My Leave using standard pointer navigation.
@@ -70,7 +70,7 @@ test.describe("PTR-30 My Leave", () => {
 
   // scenario: 4.1
   test(
-    "PTR-30 - Repeat navigation without resetting filters or records",
+    "PTR-30 [Scenario 4.1] - Repeat navigation without resetting filters or records",
     { tag: "@regression" },
     async ({ pageObjects }) => {
       // 1. Start from the Dashboard and navigate to My Leave using pointer navigation.

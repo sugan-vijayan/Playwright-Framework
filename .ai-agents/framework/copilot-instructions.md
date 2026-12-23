@@ -24,7 +24,7 @@
 - Each test is independent and does not rely on another test's data or order
 - Test names follow: "should <behavior> when <condition>"
 - Each test maps to a scenario ID from the approved test plan
-- Test titles must include Jira/Xray test key (e.g., "PTR-123 - description")
+- Planned scenario test titles use the Jira story key and scenario ID: "<STORY_KEY> [Scenario <ID>] - description". Keep Xray Test keys in `.ai-agents/workflow/xray-test-mappings.json`, not in titles.
 - Use tags: @smoke for happy path and critical negative scenarios, @regression for others
 
 ## Data and Security

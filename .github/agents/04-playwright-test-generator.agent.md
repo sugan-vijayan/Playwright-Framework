@@ -63,8 +63,8 @@ You are a Playwright Test Generator, an expert in browser automation and end-to-
   - Include `// spec:` and `// seed:` comments at the top of the file.
   - Place each test inside a `test.describe(...)` matching the top-level test plan item.
   - Add `// scenario: <ID>` in the comment block right above each `test()`.
-  - Before the Xray Test key is known, format each title as `"<STORY_KEY> [Scenario <SCENARIO_ID>] - <scenario name>"` (e.g., `"PTR-30 [Scenario 1.1] - Add Valid Todo"`).
-  - After Xray creates the Test and returns its key for that scenario, update the title to `"<XRAY_TEST_KEY> - <scenario name>"` (e.g., `"PTR-37 - Add Valid Todo"`). Keep the `// scenario: <SCENARIO_ID>` comment for traceability. Never guess or predict Xray keys; use only the key returned by Xray and matched to that scenario.
+  - Always format each title as `"<STORY_KEY> [Scenario <SCENARIO_ID>] - <scenario name>"` (e.g., `"PTR-30 [Scenario 1.1] - Add Valid Todo"`), before and after Xray assigns a Test key.
+  - Never put an Xray Test key in the title or change the title when Xray returns a key. Keep the `// scenario: <SCENARIO_ID>` comment for traceability; the Xray key is stored separately in `.ai-agents/workflow/xray-test-mappings.json`.
   - Apply `@smoke` or `@regression` tags as specified in the test plan scenario.
   - Include a comment with the step text before each step execution. Do not duplicate comments if a step requires multiple actions.
 - **Assertions & Stability:** Every test must assert a business outcome, not only that an element is visible. Do not use `waitForTimeout` or `networkidle`.

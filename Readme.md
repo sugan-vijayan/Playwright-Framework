@@ -217,7 +217,7 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 - `CI-PipelineScripts/2-Report_summary.js` — Reads `test-results/report.json` and appends a Markdown test summary to the GitHub Actions step summary.
   - Why: makes CI results visible directly on the GitHub Actions run page.
   - Used by: the `Add test cases to workflow summary` step in `playwright.yml`.
-- `CI-PipelineScripts/3-Upload_xray.js` — Reads the JUnit report, adds Xray `test_key` properties from Jira keys in test titles, and imports results into Xray Cloud.
+- `CI-PipelineScripts/3-Upload_xray.js` — Reads the JUnit report, resolves story/scenario titles through `.ai-agents/workflow/xray-test-mappings.json` (while preserving legacy direct-key titles), and imports results into Xray Cloud.
   - Why: maps Playwright results back to Jira/Xray test cases.
   - Used by: the `Import Playwright results into Xray` step in `playwright.yml`.
 - `CI-PipelineScripts/1-Report_mail.js` — Optional Microsoft Graph email reporter. The workflow step is currently commented out, so no email is sent.
@@ -692,9 +692,17 @@ npx playwright test --list
 
 ### Xray requirements
 
-`3-Upload_xray.js` requires every JUnit `<testcase>` to have a Jira test key in the format `PTR-<number>` in the test title, or an existing matching `test_key` property.
+For generated tests titled `<STORY_KEY> [Scenario <ID>] - <name>`, `3-Upload_xray.js` resolves the actual Xray Test key through `.ai-agents/workflow/xray-test-mappings.json`. For example:
 
-If any testcase lacks a key, the script throws an error and does not upload results. This is safe for the current CI path because `env:*` runs only `01Loginpage.spec.ts`, whose titles contain `PTR-6` through `PTR-17`. If CI is expanded to run all specs, those tests must also have Jira keys or the Xray import will fail.
+```json
+{
+  "PTR-30": {
+    "1.3": "PTR-87"
+  }
+}
+```
+
+Use only real Xray Test keys returned by Xray. Never put those keys in generated test titles or guess them. Legacy tests may continue to use a direct Xray Test key in the title. If a scenario title has no mapping, or any testcase cannot be mapped, the script stops without uploading results.
 
 The workflow currently imports into Test Execution `PTR-5` unless `XRAY_TEST_EXECUTION_KEY` is configured.
 
@@ -755,7 +763,7 @@ npx playwright test tests/02LoginpageJsonData.spec.ts
 1. Create `tests/<number><Name>.spec.ts`.
 2. Import `test` from `../pages/customFixtures/fixtures` when fixtures are needed.
 3. Keep selectors inside page objects, not specs.
-4. If the test must map to Jira/Xray, include the Jira key in the test title.
+4. For planned scenarios, title tests as `<STORY_KEY> [Scenario <ID>] - <description>` and store the returned Xray Test key in `.ai-agents/workflow/xray-test-mappings.json`.
 5. Use data files or fixtures for credentials and test inputs.
 
 ### Add CSV-backed data
