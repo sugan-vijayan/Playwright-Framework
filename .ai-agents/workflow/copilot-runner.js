@@ -201,6 +201,10 @@ function isNotReadyForPlanning(report) {
   return /^(?:\*\*)?NOT READY\b/i.test(verdict);
 }
 
+function isGeneratorBlocked(output) {
+  return /^\s*(?:\*\*)?Status:(?:\*\*)?\s*Blocked\b/im.test(output);
+}
+
 function validateStageOutput(stageId, output) {
   if (
     stageId === "analyzer" &&
@@ -225,6 +229,30 @@ function validateStageOutput(stageId, output) {
         "Planner did not produce a valid plan with a Plan Header and numbered scenarios.",
       );
     }
+  }
+  if (stageId === "explorer" && !/^## Scenario\s+\S+:/m.test(output)) {
+    throw new Error(
+      "Explorer did not produce the required scenario-based exploration report.",
+    );
+  }
+  if (
+    stageId === "generator" &&
+    !/^##\s+.+/m.test(output)
+  ) {
+    throw new Error(
+      "Generator did not produce a structured generation report.",
+    );
+  }
+  if (stageId === "generator" && isGeneratorBlocked(output)) {
+    return;
+  }
+  if (
+    stageId === "generator" &&
+    !/(?:^|\n)[-*]\s+`?tests[\\/][^\r\n`]+\.spec\.ts`?/im.test(output)
+  ) {
+    throw new Error(
+      "Generator report does not list a generated Playwright spec under tests/.",
+    );
   }
 }
 
@@ -481,6 +509,15 @@ function createPermissionHandler({ ask, allowedOrigins, repositoryRoot = REPOSIT
   };
 }
 
+function createSerializedPermissionHandler(permissionHandler) {
+  let pending = Promise.resolve();
+  return (request, invocation = {}) => {
+    const result = pending.then(() => permissionHandler(request, invocation));
+    pending = result.then(() => undefined, () => undefined);
+    return result;
+  };
+}
+
 function redirectProfileOutputPath(prompt, stageId, outputPath) {
   const output = path.relative(REPOSITORY_ROOT, outputPath).replace(/\\/g, "/");
   const outputPatterns = {
@@ -531,7 +568,7 @@ function makeStagePrompt({
   const generationChoice = fileLayout
     ? `\nHuman-approved test organization: ${fileLayout}.\n`
     : "";
-  const reportInstruction = stage.id === "analyzer"
+  const reportInstruction = ["analyzer", "explorer", "generator"].includes(stage.id)
     ? `Return the complete report in your final response; the host runner will save it only to: ${outputPath}. Do not attempt file operations.`
     : `For this run, save this stage's report only to: ${outputPath}`;
   const outputAuthorization = stage.id === "planner"
@@ -543,12 +580,22 @@ function makeStagePrompt({
         "--- end output authorization ---",
       ].join("\n")
     : "";
+  const testWriteAuthorization = stage.id === "generator"
+    ? [
+        "\n--- Test file permission ---",
+        "Do not ask for conversational approval to write a test. Propose the exact spec path and complete contents through generator_write_test.",
+        "The runner will show that exact proposed file change to the human and wait for approval before writing. If the tool call is denied, stop and report that generation was blocked; do not claim a spec was created.",
+        "This permission does not authorize changes to page objects or any other files; request separate approval through the normal permission handler if needed.",
+        "--- end test file permission ---",
+      ].join("\n")
+    : "";
   const browserContext = stage.usesBrowser
     ? [
         "\n--- Configured browser context ---",
         `Environment: ${environment}`,
         `Approved target origin: ${targetOrigin}`,
         "Playwright MCP project: chromium.",
+        "Make exactly one Playwright MCP call at a time. Wait for its successful result before requesting the next browser action; never batch browser actions in one response.",
         ...(stage.id === "planner"
           ? ["Call planner_setup_page by itself, wait for its successful result, and only then make another MCP call."]
           : []),
@@ -565,6 +612,7 @@ function makeStagePrompt({
     "Do not run shell commands, skip tests, mark tests fixme, weaken assertions, or create Xray/Jira records.",
     reportInstruction,
     outputAuthorization,
+    testWriteAuthorization,
     generationChoice,
     browserContext,
     "\n--- Repository safety rules ---\n",
@@ -782,10 +830,10 @@ async function runWorkflow({
       ? askYesNo(terminal, prompt, allowAutoE2E)
       : Promise.resolve(allowAutoE2E)
   );
-  const permissionHandler = createPermissionHandler({
+  const permissionHandler = createSerializedPermissionHandler(createPermissionHandler({
     ask,
     allowedOrigins: env.allowedOrigins,
-  });
+  }));
   const runArtifactPaths = getRunArtifactPaths(storyKey, runId);
   const previousOutputs = {};
   let client;
@@ -921,6 +969,16 @@ async function runWorkflow({
         }
         const stageOutput = await persistStageOutput(outputPath, output);
         validateStageOutput(stage.id, stageOutput);
+        if (stage.id === "generator" && isGeneratorBlocked(stageOutput)) {
+          updateStage(state, stage.id, "blocked", {
+            outputPath,
+            reason: `Generator reported a blocker; review ${path.relative(REPOSITORY_ROOT, outputPath)} and satisfy its prerequisites before rerunning.`,
+          });
+          state.status = "blocked";
+          await writeState(state, statePath);
+          console.log(`Workflow blocked at generator; report: ${path.relative(REPOSITORY_ROOT, outputPath)}`);
+          return { status: "blocked", statePath };
+        }
         previousOutputs[stage.id] = stageOutput;
         if (stage.id === "analyzer" && isNotReadyForPlanning(stageOutput)) {
           updateStage(state, stage.id, "blocked", {
@@ -1134,6 +1192,7 @@ if (require.main === module) {
 module.exports = {
   createInitialState,
   createPermissionHandler,
+  createSerializedPermissionHandler,
   createRuntimeEnvironment,
   getRunArtifactPaths,
   askForCoverageReview,

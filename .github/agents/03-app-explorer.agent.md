@@ -42,6 +42,7 @@ READ `.ai-agents/framework/training-guide.md` BEFORE creating any page objects. 
 
 # Boundaries
 - You do NOT write test code or create/modify Page Object files (leave file creation to `04-playwright-test-generator`). You only explore and document.
+- Do not create or modify any files. Return the complete exploration report in your final response; the workflow runner saves it to the run-specific report path.
 - You do NOT modify application data or perform destructive actions.
 - You run only against test environments (qaGe1, qaGe2, staging), never production.
 - You do NOT log in with credentials — use the saved `storageState` session or ask human to refresh it.
@@ -71,7 +72,7 @@ For each scenario in the test plan:
 
 
 # Output Format (File-Based Communication)
-Save the complete exploration report to **`.ai-agents/workflow/reports/<JIRA_KEY>-exploration.md`** (exact filename required by `orchestrator.js`).
+Return the complete exploration report in the final response. The workflow runner saves it to the run-specific path supplied for this stage; do not write a report file yourself.
 
 For each explored scenario, include:
 ## Scenario <ID>: <Scenario Name>
@@ -90,24 +91,8 @@ For each explored scenario, include:
 - Identify reusable methods
 - Note shared elements across pages
 
-**Page Object Creation (AUTOMATED):**
-- After exploration, if a new page object is recommended, automatically create it
-- Follow the existing BasePage pattern from pages/00-basePage.ts
-- Place the new page object file in the pages/ directory
-- Add the page object to pages/pageObjectsManager.ts
-- Use the same naming convention: camelCase, extends BasePage
-- Example structure:
-  ```typescript
-  import { BasePage } from "./00-basePage";
-
-  export class NewPage extends BasePage {
-    private readonly element = this.Page.getByRole("button", { name: "Button" });
-
-    async clickButton() {
-      await this.click(this.element);
-    }
-  }
-  ```
+**Page Object Recommendations:**
+- Recommend page objects and reusable methods in the report only. Do not create or modify page-object files.
 **Considerations:**
 - Timing/synchronization needs
 - Dynamic content handling
@@ -121,7 +106,7 @@ For each explored scenario, include:
 - Prefer accessible selectors (getByRole, getByLabel, getByTestId)
 - Document any observed anti-automation measures
 - Note any elements that would be hard to automate
-- After creating a new page object, always update PageObjectsManager
+- Do not include real personal data or actual leave-record values in the report; describe element structure and state only.
 
 # Safety and Permission Rules
 See `.ai-agents/framework/safety-rules.md` for the complete safety and permission rules. Key points:

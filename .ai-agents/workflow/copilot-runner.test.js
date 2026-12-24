@@ -8,6 +8,7 @@ const {
   assertNonProductionTarget,
   createInitialState,
   createPermissionHandler,
+  createSerializedPermissionHandler,
   createRuntimeEnvironment,
   getRunArtifactPaths,
   isAllowedTargetUrl,
@@ -109,6 +110,45 @@ test("rejects planner output without the required plan structure", () => {
   ));
 });
 
+test("rejects explorer and generator blocker messages instead of completing those stages", () => {
+  assert.throws(
+    () => validateStageOutput("explorer", "I cannot read the plan or save an exploration report."),
+    /required scenario-based exploration report/,
+  );
+  assert.throws(
+    () => validateStageOutput("generator", "Please approve creation of the spec file."),
+    /structured generation report/,
+  );
+});
+
+test("accepts structured explorer and generated-spec reports", () => {
+  assert.doesNotThrow(() => validateStageOutput(
+    "explorer",
+    "## Scenario 1.1: Navigate to My Leave\nVerified elements and interaction flow.",
+  ));
+  assert.doesNotThrow(() => validateStageOutput(
+    "generator",
+    "## Generated Tests\n- `tests/PTR-30-my-leave.spec.ts`\n\nGenerated the approved story scenario.",
+  ));
+});
+
+test("accepts a structured blocked generator report without a spec path", () => {
+  assert.doesNotThrow(() => validateStageOutput(
+    "generator",
+    "## PTR-30 Generator Report\n\n**Status:** Blocked\n\nNo test files were generated because the Leave page object is missing.",
+  ));
+});
+
+test("rejects an unblocked generator report without a generated spec path", () => {
+  assert.throws(
+    () => validateStageOutput(
+      "generator",
+      "## PTR-30 Generator Report\n\n**Status:** Complete\n\nNo test files were listed.",
+    ),
+    /does not list a generated Playwright spec/,
+  );
+});
+
 test("reports when planner pauses for conversational file approval", () => {
   assert.throws(
     () => validateStageOutput(
@@ -149,11 +189,29 @@ test("provides the planner configured target and storage-state context", () => {
 
   assert.match(prompt, /Environment: qaGe2/);
   assert.match(prompt, /Playwright MCP project: chromium/);
+  assert.match(prompt, /exactly one Playwright MCP call at a time/);
   assert.match(prompt, /Call planner_setup_page by itself, wait for its successful result/);
   assert.match(prompt, /Do not ask for a separate URL or seed file/);
   assert.match(prompt, /human approved this workflow run/);
   assert.match(prompt, /normal runner permission prompt remains required/);
   assert.match(prompt, /does not permit writing to any other path/);
+});
+
+test("gives generator exact-file tool approval and host-managed report instructions", () => {
+  const prompt = makeStagePrompt({
+    stage: { id: "generator" },
+    storyKey: "PTR-30",
+    storyContent: "Create tests for the approved plan.",
+    previousOutputs: {},
+    outputPath: "reports/PTR-30-run-generator.md",
+    safetyRules: "Use permission prompts for writes.",
+    fileLayout: "One spec file",
+  });
+
+  assert.match(prompt, /host runner will save it only to/);
+  assert.match(prompt, /Do not ask for conversational approval/);
+  assert.match(prompt, /generator_write_test/);
+  assert.match(prompt, /wait for approval before writing/);
 });
 
 test("lists the run-specific planner output in the startup authorization paths", () => {
@@ -328,6 +386,37 @@ test("permission handler rejects shell and asks before writes and browser action
 
   assert.equal(prompts.length, 2);
   assert.match(prompts[0], /PTR-30\.spec\.ts/);
+});
+
+test("serializes concurrent permission requests so every approval prompt is delivered", async () => {
+  const events = [];
+  let releaseFirst;
+  const firstPermission = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
+  const serialized = createSerializedPermissionHandler(async (request) => {
+    events.push(`start:${request.toolName}`);
+    if (request.toolName === "navigate") {
+      await firstPermission;
+    }
+    events.push(`end:${request.toolName}`);
+    return { kind: "approve-once" };
+  });
+
+  const navigation = serialized({ toolName: "navigate" });
+  const snapshot = serialized({ toolName: "snapshot" });
+  await Promise.resolve();
+  assert.deepEqual(events, ["start:navigate"]);
+
+  releaseFirst();
+  assert.equal((await navigation).kind, "approve-once");
+  assert.equal((await snapshot).kind, "approve-once");
+  assert.deepEqual(events, [
+    "start:navigate",
+    "end:navigate",
+    "start:snapshot",
+    "end:snapshot",
+  ]);
 });
 
 test("rejects browser snapshots that save to disk instead of returning page structure", async () => {

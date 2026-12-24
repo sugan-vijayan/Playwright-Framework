@@ -64,9 +64,12 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 - Call page object methods instead of raw Playwright locators
 - NEVER use raw page.locator() or page.getByRole() directly in tests
 - Reuse existing page objects (loginPage, homePage, adminPage, employeeDirectoryPage, etc.)
-- If a new page object is needed, create it following the existing pattern
+- If a new page object is needed, create it from confirmed plan/exploration/browser details; extend BasePage, keep locators in the page object, and register it in PageObjectsManager
 - Extend BasePage for shared actions
 - Use PageObjectsManager for composition
+- Request the normal host permission separately for each page-object, manager, or fixture file change. Spec-file approval does not authorize these changes.
+- Add or change fixtures only when required; the existing pageObjects fixture exposes manager properties.
+- If selectors or behavior cannot be confirmed, stop and report the missing information instead of guessing.
 
 ### Study These Files Before Generating Tests
 - `tests/01Loginpage.spec.ts` - Example of proper test structure

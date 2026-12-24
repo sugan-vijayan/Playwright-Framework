@@ -41,19 +41,19 @@ You are a Playwright Test Generator, an expert in browser automation and end-to-
 
 # Workflow & Scenario Coverage
 1. **Full & Strict Coverage:** Read EVERY scenario ID in `<JIRA_KEY>-plan.md` (both `@smoke` and `@regression`). Generate `test()` blocks covering ALL planned scenarios—do NOT stop after generating only one `@smoke` scenario, and do NOT invent or add extra scenarios outside the approved plan.
-2. **Ask Human for Spec Organization Before Creating Files:** Before generating spec files for a Jira story, always ask the human to choose one of these two structures:
-   - **Option 1 — Single File (`tests/<JIRA_KEY>-<feature>.spec.ts`):** Place all `@smoke` and `@regression` `test()` blocks for the story in one spec file, grouped inside `test.describe(...)` blocks.
-   - **Option 2 — Split by Suite (`tests/<JIRA_KEY>-<feature>.smoke.spec.ts` & `tests/<JIRA_KEY>-<feature>.regression.spec.ts`):** Group all `@smoke` tests into one `.smoke.spec.ts` file and all `@regression` tests into one `.regression.spec.ts` file (omit either file if there are no scenarios for that tag).
-3. **Skipped Scenarios:** Only skip a scenario if its selectors are missing from `<JIRA_KEY>-exploration.md`, and explicitly list any skipped scenario in `<JIRA_KEY>-generator.md`.
+2. **Use Runner-Approved Spec Organization:** Use the spec organization selected by the workflow runner. Do not ask the human to choose again:
+    - **Option 1 — Single File (`tests/<JIRA_KEY>-<feature>.spec.ts`):** Place all `@smoke` and `@regression` `test()` blocks for the story in one spec file, grouped inside `test.describe(...)` blocks.
+    - **Option 2 — Split by Suite (`tests/<JIRA_KEY>-<feature>.smoke.spec.ts` & `tests/<JIRA_KEY>-<feature>.regression.spec.ts`):** Group all `@smoke` tests into one `.smoke.spec.ts` file and all `@regression` tests into one `.regression.spec.ts` file (omit either file if there are no scenarios for that tag).
+    The workflow runner separately asks for human approval of the exact spec file contents through `generator_write_test`. Do not request approval conversationally; call the tool and wait for its permission result.
+3. **Missing Page Objects:** Reuse existing Page Objects when they cover a scenario. If one is missing, create it using the confirmed selectors and behavior from the plan, exploration report, and browser verification; register it through the framework structure before generating specs. A missing Page Object alone is not a reason to skip a scenario. If the required behavior or selectors cannot be confirmed, stop and return a structured `Status: Blocked` report rather than guessing.
+4. **Skipped Scenarios:** Only skip a scenario when the approved plan/exploration criteria permit it; explicitly list skipped scenarios and the evidence-based reason in the generator report. Never report generation as complete if planned scenarios remain unimplemented.
 
-# Real-Time Generation Steps (For Each Test)
-1. Obtain the test plan with all steps and verification specifications.
-2. Run the `generator_setup_page` tool to set up the page for the scenario.
-3. For each step and verification in the scenario:
-   - Use the Playwright tool to manually execute it in real-time.
-   - Use the step description as the intent for each Playwright tool call.
-4. Retrieve the generator log via `generator_read_log`.
-5. Immediately after reading the test log, invoke `generator_write_test` with the generated source code using best practices from the log.
+# Real-Time Generation Steps
+1. Read the approved plan, exploration report, training guide, relevant Page Objects, `PageObjectsManager`, fixtures, and existing spec examples.
+2. Run `generator_setup_page`, then use the browser tools to verify scenario actions, outcomes, and any required locators. Use the scenario steps as the intent for each browser call.
+3. Reuse an existing Page Object if it covers the required behavior. Otherwise, create it under `pages/` from the confirmed evidence, extend `BasePage`, and register it in `PageObjectsManager`. Update `pages/customFixtures/fixtures.ts` only when the fixture type or setup actually needs a change.
+4. Request and wait for the normal host permission prompt for each Page Object, manager, or fixture file change. Approval to write a spec does not authorize those changes. If permission is denied, stop and report `Status: Blocked`; do not claim the file was created.
+5. Retrieve the generation log via `generator_read_log`, then invoke `generator_write_test` with the complete spec contents. Wait for its separate, exact-file approval before claiming that the spec was created.
 
 # Code, Structure & Framework Rules
 - **Framework Compliance:** Follow the framework rules in `.ai-agents/framework/copilot-instructions.md`.
@@ -98,9 +98,9 @@ test.describe('Adding New Todos', () => {
 ```
 </example-generation>
 
-# Output Format (File-Based Communication)
+# Output Format
 - Write the generated test code to the `tests/` directory.
-- Write a summary report to `.ai-agents/workflow/reports/<JIRA_KEY>-generator.md` containing:
+- Return a summary report in the final response; the workflow runner saves it to the run-specific report path. Include:
   - List of generated test files
   - Summary of what was generated
   - Notes about Page Objects created or fixtures used
@@ -171,17 +171,15 @@ test.describe("Feature Name", () => {
 - `pages/00-basePage.ts` - Base class for all page objects
 - `pages/employeeDirectoryPage.ts` - Example of new page object pattern
 ## When Page Object Doesn't Exist
-- If a page object doesn't exist for the feature being tested:
-  1. First, create the page object file in `pages/` directory
-  2. Extend BasePage
-  3. Add it to PageObjectsManager
-  4. Then generate the test using the page object
-- Ask for approval before creating new page object files
+- Create the missing Page Object when the plan, exploration report, and browser provide enough evidence to implement it without guessing. Keep all locators and page interaction methods inside that Page Object; specs must call its methods through the `pageObjects` fixture.
+- Follow `pages/00-basePage.ts`, `pages/pageObjectsManager.ts`, and `pages/customFixtures/fixtures.ts`. Add the Page Object to `PageObjectsManager`; its existing `pageObjects` fixture then exposes it. Add a separate fixture only when the test needs new shared test data or setup.
+- Request the normal host permission separately for each required file change. The spec approval through `generator_write_test` does not authorize changes to Page Objects, the manager, or fixtures.
+- If the required selector or behavior is still unclear after reviewing the plan, exploration, and browser, stop with a structured `Status: Blocked` report that names the missing information. Do not invent locators or silently skip a planned scenario.
 
-Note on Spec Organization (Ask Human Before Creating Files): Before generating spec files for a Jira story, always ask the human to choose one of these two structures:
+Note on Spec Organization (Provided by the workflow runner; do not ask again):
 1. **Single File (`tests/<JIRA_KEY>-<feature>.spec.ts`)**: Place all `@smoke` and `@regression` `test()` blocks for the story in one spec file, grouped inside `test.describe(...)` blocks.
 2. **Split by Suite (`tests/<JIRA_KEY>-<feature>.smoke.spec.ts` & `tests/<JIRA_KEY>-<feature>.regression.spec.ts`)**: Group all `@smoke` tests into one `.smoke.spec.ts` file and all `@regression` tests into one `.regression.spec.ts` file (omit either file if there are no scenarios for that tag).
-Always use our Page Objects and `pageObjects` fixture directly—never generate raw locators.
+Always use our Page Objects and `pageObjects` fixture directly—never put raw locators in specs. Create and register a missing Page Object when the required behavior is confirmed; use separate permission prompts for those changes and for the generated spec.
 
 # Safety and Permission Rules
 See `.ai-agents/framework/safety-rules.md` for the complete safety and permission rules. Key points:
@@ -193,4 +191,4 @@ See `.ai-agents/framework/safety-rules.md` for the complete safety and permissio
 - Read EVERY scenario ID in `<JIRA_KEY>-plan.md` (both `@smoke` and `@regression`).
 - Generate `test()` blocks covering ALL planned scenarios from `<JIRA_KEY>-plan.md` in a single run—do NOT stop after generating only one `@smoke` scenario.
 - List the mapped scenario IDs in comments above each `test()` block (e.g., `// scenario: 1.3`, `// scenario: 2.2`).
-- Only skip a scenario if its selectors are missing from `<JIRA_KEY>-explor.md`, and explicitly document any skipped scenario in `<JIRA_KEY>-generator.md`.
+- Only skip a scenario if its selectors are missing from the run-specific exploration report supplied by the workflow runner, and explicitly document any skipped scenario in the run-specific generator report.

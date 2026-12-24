@@ -108,10 +108,24 @@ export class NewPage extends BasePage {
 
 ### Adding New Page Object
 
-1. Create file in `pages/` directory
-2. Extend `BasePage`
-3. Add to `PageObjectsManager` in `pages/pageObjectsManager.ts`
-4. Add to fixtures if needed (in `pages/customFixtures/fixtures.ts`)
+1. Create the file under `pages/` and extend `BasePage`.
+2. Keep locators private to the Page Object and expose meaningful public actions/assertions; tests should not contain locators.
+3. Register the Page Object as a property in `pages/pageObjectsManager.ts` and construct it with the provided `Page`.
+4. The existing `pageObjects` fixture constructs `PageObjectsManager`, so adding a page object to the manager normally requires no fixture change. Update `pages/customFixtures/fixtures.ts` only if a new test-data/setup fixture or a type change is actually needed.
+5. Request the normal host permission for each file change, then run the project's type-check.
+
+### Missing Page Object During Test Generation
+
+The test-generator should reuse existing Page Objects, but it may create a missing one when the approved plan, exploration report, and browser provide enough evidence. Follow the steps above and register it in `PageObjectsManager`; keep every locator and page interaction in the Page Object. Add or change fixtures only when required by the framework design.
+
+Page Object, manager, and fixture edits require their own normal host permission prompts; approval to write the spec does not cover them. The generated spec has a separate exact-file approval through `generator_write_test`. If the needed selector or behavior cannot be confirmed, do not guess or silently skip the scenario: return a structured `Status: Blocked` report. The workflow records a blocked generator report as **blocked** (not failed).
+
+### Spec File Structure
+
+- Follow the approved single-file or smoke/regression split selected by the workflow runner; place specs under `tests/`.
+- Match the project examples: import `test` from `../pages/customFixtures/fixtures`, use `test.describe()` and scenario-level `test()` blocks, and keep navigation/environment handling consistent with existing specs.
+- Use `pageObjects` fixture methods for all application interactions. Do not put Playwright locators in the spec.
+- Include the approved plan/scenario references, required Jira-key title format, and scenario tags. Do not invent scenarios or claim completion while planned scenarios are missing.
 
 ---
 
