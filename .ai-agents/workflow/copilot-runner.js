@@ -33,10 +33,6 @@ const STAGES = [
     agentFile: ".github/agents/02-playwright-test-planner.agent.md",
     toolNames: ["read", "search"],
     usesBrowser: true,
-    requiredMcpToolSequence: [
-      "playwright-test-planner_setup_page",
-      "playwright-test-browser_snapshot",
-    ],
   },
   {
     id: "explorer",
@@ -485,32 +481,6 @@ function createPermissionHandler({ ask, allowedOrigins, repositoryRoot = REPOSIT
   };
 }
 
-function createMcpToolSequenceGate(permissionHandler, requiredToolSequence = []) {
-  let nextRequiredToolIndex = 0;
-  return async (request, invocation = {}) => {
-    if (
-      request.kind !== "mcp" ||
-      nextRequiredToolIndex >= requiredToolSequence.length
-    ) {
-      return permissionHandler(request, invocation);
-    }
-
-    const requiredTool = requiredToolSequence[nextRequiredToolIndex];
-    if (request.toolName !== requiredTool) {
-      return {
-        kind: "reject",
-        feedback: `Call "${requiredTool}" before using another Playwright MCP tool.`,
-      };
-    }
-
-    const result = await permissionHandler(request, invocation);
-    if (result.kind === "approve-once") {
-      nextRequiredToolIndex += 1;
-    }
-    return result;
-  };
-}
-
 function redirectProfileOutputPath(prompt, stageId, outputPath) {
   const output = path.relative(REPOSITORY_ROOT, outputPath).replace(/\\/g, "/");
   const outputPatterns = {
@@ -579,6 +549,9 @@ function makeStagePrompt({
         `Environment: ${environment}`,
         `Approved target origin: ${targetOrigin}`,
         "Playwright MCP project: chromium.",
+        ...(stage.id === "planner"
+          ? ["Call planner_setup_page by itself, wait for its successful result, and only then make another MCP call."]
+          : []),
         "Use the Playwright MCP configuration and its configured pre-authenticated test storage state. Do not ask for a separate URL or seed file.",
         "If the story does not provide a seed file, write `Not provided`; use only the story's allowed existing test data.",
         "--- end configured browser context ---",
@@ -867,10 +840,6 @@ async function runWorkflow({
         ? [...stage.toolNames, "mcp:*"]
         : stage.toolNames;
       const agentName = `qa-${stage.id}`;
-      const stagePermissionHandler = createMcpToolSequenceGate(
-        permissionHandler,
-        stage.requiredMcpToolSequence,
-      );
       const sessionOptions = {
         name: `${storyKey}-${stage.id}-${runId.slice(0, 24)}`,
         workingDirectory: REPOSITORY_ROOT,
@@ -888,7 +857,7 @@ async function runWorkflow({
         },
         permissions: {
           mode: "manual",
-          onRequest: stagePermissionHandler,
+          onRequest: permissionHandler,
         },
         systemMessage: {
           content: "Follow the task's safety constraints exactly. If a requirement is ambiguous, stop and report the question; do not guess.",
@@ -1165,7 +1134,6 @@ if (require.main === module) {
 module.exports = {
   createInitialState,
   createPermissionHandler,
-  createMcpToolSequenceGate,
   createRuntimeEnvironment,
   getRunArtifactPaths,
   askForCoverageReview,

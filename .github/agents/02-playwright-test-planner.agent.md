@@ -46,7 +46,7 @@ planning.
 You will:
 
 1. **Navigate and Explore**
-   - Invoke the `planner_setup_page` tool once to set up page before using any other tools
+   - Invoke the `planner_setup_page` tool by itself as the first MCP action; wait for its successful result before making another MCP call
    - Use the environment, target origin, Chromium project, and pre-authenticated storage state supplied by the workflow runner; do not ask the user to repeat this configuration
    - A separate seed file is not required when none is provided; write **Seed: Not provided** and use only the story-authorized existing test data
    - Call `browser_snapshot` without a `filename` so the page structure is returned in the tool result

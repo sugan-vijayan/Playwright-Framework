@@ -7,7 +7,6 @@ const {
   askForCoverageReview,
   assertNonProductionTarget,
   createInitialState,
-  createMcpToolSequenceGate,
   createPermissionHandler,
   createRuntimeEnvironment,
   getRunArtifactPaths,
@@ -150,6 +149,7 @@ test("provides the planner configured target and storage-state context", () => {
 
   assert.match(prompt, /Environment: qaGe2/);
   assert.match(prompt, /Playwright MCP project: chromium/);
+  assert.match(prompt, /Call planner_setup_page by itself, wait for its successful result/);
   assert.match(prompt, /Do not ask for a separate URL or seed file/);
   assert.match(prompt, /human approved this workflow run/);
   assert.match(prompt, /normal runner permission prompt remains required/);
@@ -347,53 +347,6 @@ test("rejects browser snapshots that save to disk instead of returning page stru
 
   assert.equal(result.kind, "reject");
   assert.match(result.feedback, /instead of being returned to the agent/);
-});
-
-test("enforces planner setup and snapshot before other MCP tools", async () => {
-  const delegatedTools = [];
-  const permissionGate = createMcpToolSequenceGate(
-    async (request) => {
-      delegatedTools.push(request.toolName);
-      return { kind: "approve-once" };
-    },
-    ["playwright-test-planner_setup_page", "playwright-test-browser_snapshot"],
-  );
-
-  const navigationResult = await permissionGate({
-    kind: "mcp",
-    toolName: "playwright-test-browser_navigate",
-  });
-  assert.equal(navigationResult.kind, "reject");
-  assert.deepEqual(delegatedTools, []);
-
-  const setupResult = await permissionGate({
-    kind: "mcp",
-    toolName: "playwright-test-planner_setup_page",
-  });
-  assert.equal(setupResult.kind, "approve-once");
-
-  const secondNavigationResult = await permissionGate({
-    kind: "mcp",
-    toolName: "playwright-test-browser_navigate",
-  });
-  assert.equal(secondNavigationResult.kind, "reject");
-
-  const snapshotResult = await permissionGate({
-    kind: "mcp",
-    toolName: "playwright-test-browser_snapshot",
-  });
-  assert.equal(snapshotResult.kind, "approve-once");
-
-  const finalNavigationResult = await permissionGate({
-    kind: "mcp",
-    toolName: "playwright-test-browser_navigate",
-  });
-  assert.equal(finalNavigationResult.kind, "approve-once");
-  assert.deepEqual(delegatedTools, [
-    "playwright-test-planner_setup_page",
-    "playwright-test-browser_snapshot",
-    "playwright-test-browser_navigate",
-  ]);
 });
 
 test("workflow stages only advance from pending to running and terminal", () => {
