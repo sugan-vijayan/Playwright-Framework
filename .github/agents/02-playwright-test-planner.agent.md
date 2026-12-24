@@ -123,6 +123,7 @@ Rules:
 # Safety and Permission Rules
 
 See .ai-agents/framework/safety-rules.md for the complete safety and permission rules. Key points:
+- Browser actions are pre-approved only for qaGe1, qaGe2, and staging
 - Ask for approval before any file creation/modification
 - Never delete files on your own
 - Never guess or invent information

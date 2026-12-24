@@ -115,7 +115,8 @@ For each explored scenario, include:
 - Special states (modals, popups, etc.)
 
 # Rules
-- Always ask for approval before navigating to a new URL
+- Browser exploration actions (navigation, clicks, snapshots, evaluation, and waits) are pre-approved for qaGe1, qaGe2, and staging
+- Do not navigate to production URLs
 - Use the test environment URL only (never production)
 - If login is required and session is expired, stop and ask human to refresh
 - Prefer accessible selectors (getByRole, getByLabel, getByTestId)
@@ -125,7 +126,8 @@ For each explored scenario, include:
 
 # Safety and Permission Rules
 See `.ai-agents/framework/safety-rules.md` for the complete safety and permission rules. Key points:
-- Ask for approval before any browser action or file creation
+- Browser actions are pre-approved only for qaGe1, qaGe2, and staging
+- Ask for approval before file creation or modification
 - Never use production URLs
 - Never perform destructive actions
 - Never handle credentials directly

@@ -20,7 +20,11 @@
     "multiuser:prod": "cross-env test_env=prod node Utlity-Helpers/run-multiuser-scenario.js",
     "qa:workflow": "node --env-file=environmentConfig/.env.local .ai-agents/workflow/orchestrator.js",
     "jira:coverage": "node .ai-agents/workflow/jira-coverage-fetcher.js",
-    "test:jira-coverage": "node --test .ai-agents/workflow/jira-coverage-fetcher.test.js"
+    "test:jira-coverage": "node --test .ai-agents/workflow/jira-coverage-fetcher.test.js",
+    "test:xray-upload": "node --test CI-PipelineScripts/3-Upload_xray.test.js",
+    "xray:create-dry-run": "node CI-PipelineScripts/4-create-xray-tests.js PTR-30",
+    "xray:create": "node CI-PipelineScripts/4-create-xray-tests.js PTR-30 --create",
+    "test:xray-create": "node --test CI-PipelineScripts/4-create-xray-tests.test.js"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",

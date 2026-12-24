@@ -2,6 +2,37 @@
 
 This note describes two ways to access Jira/Xray for the QA workflow. Use it to record the team's decision and implementation notes. Never put passwords, API tokens, client secrets, or other credentials in this file.
 
+## Resolving "To review" coverage statuses
+
+The coverage lookup creates `.ai-agents/workflow/reports/<STORY_KEY>-xray-coverage.md` with every scenario initially marked `To review`. This is a prompt for human evidence review, not an automatic verdict.
+
+1. Open the generated coverage report.
+2. Open each linked Jira/Xray Test issue.
+3. Compare the Test description, steps, and expected results with the planned scenario.
+4. Update every scenario row to one of these values:
+   - `Covered` - the existing Test steps and expected results verify the scenario.
+   - `Missing` - the existing Tests do not verify the scenario.
+   - `Partial`, `Duplicate`, or `Unclear` - the match is ambiguous and needs human review.
+5. Record the supporting Test key and short evidence statement in the coverage row. Do not mark a scenario `Covered` based only on title similarity.
+
+Example:
+
+```markdown
+| 1.1 | Navigate from the Dashboard to Leave | Covered - PTR-34 - PTR-34 verifies Dashboard navigation |
+| 1.2 | Navigate from Leave to My Leave | Covered - PTR-34 - PTR-34 verifies My Leave navigation |
+| 2.3 | Confirm dynamic branching does not assume a fixed count | Missing - PTR-34 - PTR-34 has no dynamic branching verification |
+```
+
+Before continuing the orchestrator, no scenario may remain as `To review`, `Partial`, `Duplicate`, or `Unclear`. If the workflow reports:
+
+```text
+Coverage report still contains scenarios marked "To review"
+```
+
+Review every unresolved row and remove those statuses. You do not need to delete the report or delete Jira/Xray issues.
+
+After manually reviewing and updating the report, do not rerun `npm run jira:coverage -- <STORY_KEY>` unless you want to regenerate the report. Regeneration replaces the report and resets scenario verdicts to `To review`.
+
 ## What the workflow needs
 
 - **Point 2 - Check existing coverage:** Read the Tests linked to a story, compare their steps and expected results with the approved plan, and map existing Tests to scenario IDs.

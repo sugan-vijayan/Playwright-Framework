@@ -9,53 +9,28 @@ type LeaveFilterState = {
 };
 
 export class LeavePage extends BasePage {
-  private readonly leaveNavigationLink = this.Page.locator(
-    'nav[aria-label="Sidepanel"] a[href="/web/index.php/leave/viewLeaveModule"]',
-  );
-  private readonly dashboardNavigationLink = this.Page.locator(
-    'nav[aria-label="Sidepanel"] a[href="/web/index.php/dashboard/index"]',
-  );
-  private readonly topNavigation = this.Page.getByRole("navigation", {
-    name: "Topbar Menu",
-  });
-  private readonly myLeaveLink = this.topNavigation.getByRole("link", {
-    name: "My Leave",
-  });
-  private readonly myLeaveListHeading = this.Page.getByRole("heading", {
-    name: "My Leave List",
-  });
+  private readonly sideNavigation = this.Page.getByRole("navigation", {name: "Sidepanel"});
+  private readonly leaveNavigationLink = this.sideNavigation.getByRole("link", {name: "Leave"});
+  private readonly dashboardNavigationLink = this.sideNavigation.getByRole("link", { name: "Dashboard" });
+  private readonly topNavigation = this.Page.getByRole("navigation", {name: "Topbar Menu"});
+  private readonly myLeaveLink = this.topNavigation.getByRole("link", {name: "My Leave"});
+  private readonly myLeaveListHeading = this.Page.getByRole("heading", {name: "My Leave List"});
   private readonly loadingSpinner = this.Page.locator(".oxd-loading-spinner");
-  private readonly recordsFoundHeader = this.Page.getByText(
-    /^\(\d+\) Records Found$/,
-  );
-  private readonly noRecordsFoundHeader = this.Page.locator(
-    "//span[text()='No Records Found']",
-  );
-
-  private readonly resultsHeader = this.recordsFoundHeader.or(
-    this.noRecordsFoundHeader,
-  );
-  private readonly visibleDataRows = this.Page.locator(
-    ".oxd-table-body .oxd-table-row:visible",
-  );
-  private readonly fromDateFilter = this.Page.locator(
-    ".oxd-form .oxd-input-group",
-  )
+  private readonly recordsFoundHeader = this.Page.getByText( /^\(\d+\) Records? Found$/ );
+  private readonly noRecordsFoundHeader = this.Page.locator("span.oxd-text--span")
+    .getByText("No Records Found", { exact: true });
+  private readonly resultsHeader = this.recordsFoundHeader.or(this.noRecordsFoundHeader);
+  private readonly visibleDataRows = this.Page.locator(".oxd-table-body .oxd-table-row:visible");
+  private readonly fromDateFilter = this.Page.locator(".oxd-form .oxd-input-group")
     .filter({ hasText: "From Date" })
     .locator("input");
-  private readonly toDateFilter = this.Page.locator(
-    ".oxd-form .oxd-input-group",
-  )
+  private readonly toDateFilter = this.Page.locator(".oxd-form .oxd-input-group")
     .filter({ hasText: "To Date" })
     .locator("input");
-  private readonly statusFilter = this.Page.locator(
-    ".oxd-form .oxd-input-group",
-  )
+  private readonly statusFilter = this.Page.locator(".oxd-form .oxd-input-group")
     .filter({ hasText: "Show Leave with Status" })
     .locator(".oxd-select-text");
-  private readonly leaveTypeFilter = this.Page.locator(
-    ".oxd-form .oxd-input-group",
-  )
+  private readonly leaveTypeFilter = this.Page.locator(".oxd-form .oxd-input-group")
     .filter({ hasText: "Leave Type" })
     .locator(".oxd-select-text");
 
@@ -90,8 +65,16 @@ export class LeavePage extends BasePage {
       return;
     }
 
+    await this.expectPositiveResults();
+  }
+
+  async verifyDynamicResultsBranch(): Promise<void> {
+    await this.verifyResults();
+  }
+
+  async expectPositiveResults(): Promise<void> {
     const headerText = await this.recordsFoundHeader.innerText();
-    const match = headerText.match(/^\((\d+)\) Records Found$/);
+    const match = headerText.match(/^\((\d+)\) Records? Found$/);
     if (!match) {
       throw new Error(`Unexpected My Leave results header: "${headerText}"`);
     }
@@ -100,11 +83,18 @@ export class LeavePage extends BasePage {
     await expect(this.visibleDataRows.first()).toBeVisible();
   }
 
+  async expectNoRecordsResults(): Promise<void> {
+    await expect(this.noRecordsFoundHeader).toBeVisible();
+    await expect(this.visibleDataRows).toHaveCount(0);
+  }
+
+  async isNoRecordsState(): Promise<boolean> {
+    return this.noRecordsFoundHeader.isVisible();
+  }
+
   async captureFilterState(): Promise<LeaveFilterState> {
-    await expect(this.fromDateFilter).toBeVisible();
-    await expect(this.toDateFilter).toBeVisible();
-    await expect(this.statusFilter).toBeVisible();
-    await expect(this.leaveTypeFilter).toBeVisible();
+    await expect(this.fromDateFilter).toHaveValue(/\S/);
+    await expect(this.toDateFilter).toHaveValue(/\S/);
 
     const [fromDate, toDate, status, leaveType] = await Promise.all([
       this.fromDateFilter.inputValue(),
