@@ -5,6 +5,8 @@ const os = require("node:os");
 const path = require("node:path");
 const {
   askForCoverageReview,
+  askYesNo,
+  askChoice,
   assertNonProductionTarget,
   createInitialState,
   createPermissionHandler,
@@ -47,6 +49,19 @@ test("coverage review fails closed when approval is unavailable or interrupted",
       },
     }, prompt),
     false,
+  );
+});
+
+test("yes/no and choice prompts fail closed without an interactive terminal", async () => {
+  assert.equal(await askYesNo(null, "Approve the change?"), false);
+  assert.equal(await askYesNo(null, "Approve the change?", true), true);
+  await assert.rejects(
+    askChoice(null, "Choose layout", ["One file", "Split files"]),
+    /without an interactive terminal/,
+  );
+  assert.equal(
+    await askChoice(null, "Choose layout", ["One file", "Split files"], true),
+    "One file",
   );
 });
 
@@ -136,6 +151,18 @@ test("accepts a structured blocked generator report without a spec path", () => 
   assert.doesNotThrow(() => validateStageOutput(
     "generator",
     "## PTR-30 Generator Report\n\n**Status:** Blocked\n\nNo test files were generated because the Leave page object is missing.",
+  ));
+});
+
+test("accepts the generator's blocked report even when it omits the heading", () => {
+  assert.doesNotThrow(() => validateStageOutput(
+    "generator",
+    [
+      "**Status: Blocked — no spec generated.**",
+      "",
+      "The existing `pageObjects` fixture has no Leave/My Leave page object.",
+      "No files were changed.",
+    ].join("\n"),
   ));
 });
 

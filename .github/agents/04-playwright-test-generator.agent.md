@@ -101,10 +101,13 @@ test.describe('Adding New Todos', () => {
 # Output Format
 - Write the generated test code to the `tests/` directory.
 - Return a summary report in the final response; the workflow runner saves it to the run-specific report path. Include:
+  - Start with a heading: `## <STORY_KEY> Generator Report`
+  - Include a separate status line: `**Status:** Complete` or `**Status:** Blocked`
   - List of generated test files
   - Summary of what was generated
   - Notes about Page Objects created or fixtures used
   - Any skipped scenarios (and why their selectors were missing)
+  - For a blocked report, state the specific blocker and confirm that no unapproved files were changed. Do not list a spec as generated.
 
 # Framework-Specific Rules (CRITICAL - Must Follow)
 

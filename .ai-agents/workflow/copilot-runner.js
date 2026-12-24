@@ -237,14 +237,17 @@ function validateStageOutput(stageId, output) {
   }
   if (
     stageId === "generator" &&
+    isGeneratorBlocked(output)
+  ) {
+    return;
+  }
+  if (
+    stageId === "generator" &&
     !/^##\s+.+/m.test(output)
   ) {
     throw new Error(
       "Generator did not produce a structured generation report.",
     );
-  }
-  if (stageId === "generator" && isGeneratorBlocked(output)) {
-    return;
   }
   if (
     stageId === "generator" &&
@@ -650,17 +653,21 @@ async function persistStageOutput(outputPath, responseText) {
 }
 
 async function askYesNo(terminal, prompt, autoApprove = false) {
-  if (autoApprove || !terminal || terminal.closed) {
+  if (autoApprove) {
     console.log(`${prompt}\nApprove? [y/N]: y (auto-approved)`);
     return true;
+  }
+  if (!terminal || terminal.closed) {
+    console.log(`${prompt}\nApproval unavailable; rejecting request.`);
+    return false;
   }
   try {
     const answer = await terminal.question(`${prompt}\nApprove? [y/N]: `);
     return /^(y|yes)$/i.test(answer.trim());
   } catch (error) {
     if (error && (error.code === "ERR_USE_AFTER_CLOSE" || /readline was closed/i.test(error.message))) {
-      console.log(`${prompt}\nApprove? [y/N]: y (auto-approved after stdin closed)`);
-      return true;
+      console.log(`${prompt}\nApproval unavailable; rejecting request.`);
+      return false;
     }
     throw error;
   }
@@ -688,9 +695,12 @@ function askForCoverageReview(terminal, prompt) {
 }
 
 async function askChoice(terminal, prompt, choices, autoApprove = false) {
-  if (autoApprove || !terminal || terminal.closed) {
+  if (autoApprove) {
     console.log(`${prompt}\nAuto-selected: 1. ${choices[0]}`);
     return choices[0];
+  }
+  if (!terminal || terminal.closed) {
+    throw new Error("Cannot request a test-file layout without an interactive terminal.");
   }
   const options = choices.map((choice, index) => `${index + 1}. ${choice}`).join("\n");
   while (true) {
@@ -702,8 +712,7 @@ async function askChoice(terminal, prompt, choices, autoApprove = false) {
       }
     } catch (error) {
       if (error && (error.code === "ERR_USE_AFTER_CLOSE" || /readline was closed/i.test(error.message))) {
-        console.log(`${prompt}\nAuto-selected after stdin closed: 1. ${choices[0]}`);
-        return choices[0];
+        throw new Error("Cannot request a test-file layout because the interactive terminal closed.");
       }
       throw error;
     }
@@ -1154,7 +1163,7 @@ async function main(argv = process.argv.slice(2)) {
   validateEnvironment(environment);
 
   const isInteractive = Boolean(process.stdin.isTTY);
-  const autoApprove = explicitYes || !isInteractive;
+  const autoApprove = explicitYes;
   const terminal = isInteractive && !explicitYes
     ? readline.createInterface({
         input: process.stdin,
@@ -1196,6 +1205,8 @@ module.exports = {
   createRuntimeEnvironment,
   getRunArtifactPaths,
   askForCoverageReview,
+  askYesNo,
+  askChoice,
   assertNonProductionTarget,
   isNotReadyForPlanning,
   validateStageOutput,
