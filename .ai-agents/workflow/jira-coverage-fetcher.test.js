@@ -1,17 +1,68 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const path = require("node:path");
 const {
   buildCoverageReport,
   extractText,
   getLinkedIssueReferences,
   getTestsCoveringRequirement,
+  parseCliArguments,
   parsePlanScenarios,
+  resolveWorkflowPath,
   validateIssueKey,
 } = require("./jira-coverage-fetcher");
+
+const workflowDirectory = path.resolve(__dirname);
 
 test("validateIssueKey accepts Jira keys and rejects unsafe values", () => {
   assert.equal(validateIssueKey("ptr-30"), "PTR-30");
   assert.throws(() => validateIssueKey("../PTR-30"));
+});
+
+test("parseCliArguments supports optional plan and report paths", () => {
+  assert.deepEqual(parseCliArguments(["PTR-30"]), {
+    storyKey: "PTR-30",
+    planPath: undefined,
+    reportPath: undefined,
+  });
+  assert.deepEqual(
+    parseCliArguments([
+      "PTR-30",
+      "--plan",
+      "plans/run-plan.md",
+      "--report",
+      "reports/run-coverage.md",
+    ]),
+    {
+      storyKey: "PTR-30",
+      planPath: "plans/run-plan.md",
+      reportPath: "reports/run-coverage.md",
+    },
+  );
+  assert.throws(
+    () => parseCliArguments(["PTR-30", "--plan"]),
+    /requires a path/,
+  );
+  assert.throws(
+    () => parseCliArguments(["PTR-30", "--unknown", "value"]),
+    /Unknown coverage option/,
+  );
+});
+
+test("resolveWorkflowPath prevents paths outside the workflow folders", () => {
+  const plansDirectory = path.join(workflowDirectory, "plans");
+  assert.equal(
+    resolveWorkflowPath("run-plan.md", plansDirectory, "Plan path"),
+    path.join(plansDirectory, "run-plan.md"),
+  );
+  assert.throws(
+    () => resolveWorkflowPath(
+      path.join("..", "..", "environmentConfig", ".env.local"),
+      plansDirectory,
+      "Plan path",
+    ),
+    /must stay inside/,
+  );
 });
 
 test("getLinkedIssueReferences collects inward and outward Test links", () => {

@@ -711,7 +711,7 @@ The workflow currently imports into Test Execution `PTR-5` unless `XRAY_TEST_EXE
 
 ### Local Copilot QA agent runner (MVP)
 
-The local runner uses the Copilot SDK and the agent profiles in `.github/agents/` to process one Jira story through analysis, planning, application exploration, and test generation. Run it from the repository root:
+The local runner uses the Copilot SDK and the agent profiles in `.github/agents/` to process one Jira story through analysis, planning, Xray coverage review, application exploration, and test generation. Run it from the repository root:
 
 ```bash
 npm run qa:agent -- PTR-30 --env qaGe2
@@ -723,7 +723,13 @@ Prerequisites:
 - Jira credentials must be available through the existing local environment setup or process environment. Never paste credentials into chat or commit them.
 - Use only a verified non-production environment. The runner rejects `prod` and refuses to start if the selected environment shares a URL origin with `.env.prod`.
 
-The runner stores per-run reports and state under the git-ignored `.ai-agents/workflow/reports/` and `plans/` folders. It automatically permits safe repository reads, asks before file writes and Playwright MCP actions, rejects agent shell commands, runs the type-check, discovers the story tests, and asks before executing E2E tests. It does not automatically heal failures, skip/fixme tests, write Xray records, or merge changes.
+The runner stores per-run reports and state under the git-ignored `.ai-agents/workflow/reports/` and `plans/` folders. After you approve the generated plan, it performs the existing read-only Jira/Xray coverage lookup against that run-specific plan and pauses for you to review the coverage report before application exploration. The local environment must provide `JIRA_BASE_URL`, `JIRA_USER_EMAIL`, `JIRA_API_TOKEN`, `XRAY_CLIENT_ID`, and `XRAY_CLIENT_SECRET`; never paste or commit these credentials. The lookup does not write Xray records or automatically mark coverage, skip generation, or remove scenarios. The runner also asks before file writes and Playwright MCP actions, rejects agent shell commands, runs the type-check, discovers the story tests, and asks before executing E2E tests. It does not automatically heal failures, skip/fixme tests, or merge changes.
+
+To run the same coverage lookup manually, first save an approved plan as `.ai-agents/workflow/plans/<STORY-KEY>-plan.md`, then run:
+
+```bash
+npm run jira:coverage -- PTR-30
+```
 
 All checked-in environment URL files currently point to `https://opensource-demo.orangehrmlive.com`, which is treated as a shared test/demo target and explicitly allowlisted by the runner. The `prod` environment label remains unavailable to the runner; other QA/staging origin collisions with `.env.prod` are still rejected. Keep this URL pointed at the test/demo service, not a production application.
 

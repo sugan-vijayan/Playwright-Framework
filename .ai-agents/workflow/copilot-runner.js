@@ -25,7 +25,7 @@ const STAGES = [
   {
     id: "analyzer",
     agentFile: ".github/agents/01-jira-story-analyzer.agent.md",
-    toolNames: ["read", "search"],
+    toolNames: ["read", "search", "edit"],
     usesBrowser: false,
   },
   {
@@ -149,7 +149,9 @@ function createInitialState({ storyKey, environment, runId, targetOrigin }) {
     createdAt: now,
     updatedAt: now,
     stages: Object.fromEntries([
-      ...STAGES.map(({ id }) => [id, { status: "pending" }]),
+      ...STAGES.slice(0, 2).map(({ id }) => [id, { status: "pending" }]),
+      ["xrayCoverage", { status: "pending" }],
+      ...STAGES.slice(2).map(({ id }) => [id, { status: "pending" }]),
       ["validation", { status: "pending" }],
     ]),
   };
@@ -197,6 +199,17 @@ function isNotReadyForPlanning(report) {
     )
     .trim();
   return /^(?:\*\*)?NOT READY\b/i.test(verdict);
+}
+
+function validateStageOutput(stageId, output) {
+  if (
+    stageId === "analyzer" &&
+    !/^## 1\.\s+Summary\s*$/m.test(output)
+  ) {
+    throw new Error(
+      'Analyzer did not produce a valid report; expected the "## 1. Summary" section.',
+    );
+  }
 }
 
 function createRuntimeEnvironment(sourceEnvironment, selectedEnvironment) {
@@ -525,6 +538,27 @@ async function askYesNo(terminal, prompt, autoApprove = false) {
   }
 }
 
+function askForCoverageReview(terminal, prompt) {
+  if (!terminal || terminal.closed) {
+    return Promise.resolve(false);
+  }
+  return terminal.question(`${prompt}\nApprove? [y/N]: `)
+    .then((answer) => /^(y|yes)$/i.test(answer.trim()))
+    .catch((error) => {
+      if (
+        error &&
+        (
+          error.code === "ERR_USE_AFTER_CLOSE" ||
+          error.code === "ABORT_ERR" ||
+          /readline was closed|aborted with ctrl\+c/i.test(error.message)
+        )
+      ) {
+        return false;
+      }
+      throw error;
+    });
+}
+
 async function askChoice(terminal, prompt, choices, autoApprove = false) {
   if (autoApprove || !terminal || terminal.closed) {
     console.log(`${prompt}\nAuto-selected: 1. ${choices[0]}`);
@@ -571,6 +605,73 @@ function runPlaywrightCommand(args, environment) {
     stderr: result.stderr || "",
     error: result.error,
   };
+}
+
+async function runXrayCoverageStage({
+  storyKey,
+  runId,
+  planPath,
+  state,
+  statePath,
+  terminal,
+}) {
+  const reportPath = path.join(
+    REPORTS_DIRECTORY,
+    `${storyKey}-${runId}-xray-coverage.md`,
+  );
+  updateStage(state, "xrayCoverage", "running", { outputPath: reportPath });
+  await writeState(state, statePath);
+
+  try {
+    const coverageScript = path.join(__dirname, "jira-coverage-fetcher.js");
+    const result = spawnSync(
+      process.execPath,
+      [
+        coverageScript,
+        storyKey,
+        "--plan",
+        planPath,
+        "--report",
+        reportPath,
+      ],
+      {
+        cwd: REPOSITORY_ROOT,
+        env: process.env,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    if (result.stdout) {
+      process.stdout.write(result.stdout);
+    }
+    if (result.stderr) {
+      process.stderr.write(result.stderr);
+    }
+    if (result.error || result.status !== 0) {
+      throw result.error || new Error("Read-only Jira/Xray coverage lookup failed.");
+    }
+
+    updateStage(state, "xrayCoverage", "completed");
+    await writeState(state, statePath);
+
+    const reviewPrompt =
+      `Review the read-only Xray coverage report at ${path.relative(REPOSITORY_ROOT, reportPath)}. ` +
+      "Confirm the existing Test steps against the approved plan before application exploration.";
+    const approved = await askForCoverageReview(terminal, reviewPrompt);
+    if (!approved) {
+      state.status = "paused";
+      await writeState(state, statePath);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    if (state.stages.xrayCoverage.status === "running") {
+      updateStage(state, "xrayCoverage", "failed", { error: error.message });
+    }
+    state.status = "failed";
+    await writeState(state, statePath);
+    throw error;
+  }
 }
 
 async function runWorkflow({
@@ -728,6 +829,7 @@ async function runWorkflow({
           throw new Error(`Agent stage "${stage.id}" returned no report.`);
         }
         const stageOutput = await persistStageOutput(outputPath, output);
+        validateStageOutput(stage.id, stageOutput);
         previousOutputs[stage.id] = stageOutput;
         if (stage.id === "analyzer" && isNotReadyForPlanning(stageOutput)) {
           updateStage(state, stage.id, "blocked", {
@@ -755,6 +857,17 @@ async function runWorkflow({
           if (!await ask(`Approve the plan at ${path.relative(REPOSITORY_ROOT, outputPath)} before application exploration.`)) {
             state.status = "paused";
             await writeState(state, statePath);
+            return { status: "paused", statePath };
+          }
+          const coverageReviewed = await runXrayCoverageStage({
+            storyKey,
+            runId,
+            planPath: outputPath,
+            state,
+            statePath,
+            terminal,
+          });
+          if (!coverageReviewed) {
             return { status: "paused", statePath };
           }
         }
@@ -931,8 +1044,10 @@ module.exports = {
   createInitialState,
   createPermissionHandler,
   createRuntimeEnvironment,
+  askForCoverageReview,
   assertNonProductionTarget,
   isNotReadyForPlanning,
+  validateStageOutput,
   isAllowedTargetUrl,
   isAllowedWritePath,
   isSensitivePath,

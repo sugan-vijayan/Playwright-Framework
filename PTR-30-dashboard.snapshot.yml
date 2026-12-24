@@ -1,0 +1,116 @@
+- generic [ref=e3] [box=0,100,1502,1300]:
+  - generic [box=0,100,1502,0]:
+    - complementary [ref=e4] [box=0,0,256,727]:
+      - navigation "Sidepanel" [ref=e5] [box=0,0,256,727]:
+        - generic [ref=e6] [box=0,0,256,103]:
+          - link [ref=e7] [cursor=pointer] [box=0,0,256,103]:
+            - /url: https://www.orangehrm.com/
+            - img "client brand banner" [ref=e9] [box=16,24,182,50]
+          - text: 
+        - generic [ref=e10] [box=0,103,256,624]:
+          - generic [ref=e11] [box=0,103,256,55]:
+            - generic [ref=e12] [box=0,103,286,44]:
+              - textbox "Search" [ref=e15] [box=46,119,186,20]
+              - button "" [ref=e16] [cursor=pointer] [box=243,110,25,25]
+            - separator [ref=e18] [box=16,152,214,1]
+          - list [ref=e19] [box=0,158,256,456]:
+            - listitem [ref=e20] [box=0,158,246,38]:
+              - link "Admin" [ref=e21] [cursor=pointer] [box=0,158,246,38]:
+                - /url: /web/index.php/admin/viewAdminModule
+            - listitem [ref=e25] [box=0,196,246,38]:
+              - link "PIM" [ref=e26] [cursor=pointer] [box=0,196,246,38]:
+                - /url: /web/index.php/pim/viewPimModule
+            - listitem [ref=e41] [box=0,234,246,38]:
+              - link "Leave" [ref=e42] [cursor=pointer] [box=0,234,246,38]:
+                - /url: /web/index.php/leave/viewLeaveModule
+            - listitem [ref=e46] [box=0,272,246,38]:
+              - link "Time" [ref=e47] [cursor=pointer] [box=0,272,246,38]:
+                - /url: /web/index.php/time/viewTimeModule
+            - listitem [ref=e54] [box=0,310,246,38]:
+              - link "Recruitment" [ref=e55] [cursor=pointer] [box=0,310,246,38]:
+                - /url: /web/index.php/recruitment/viewRecruitmentModule
+            - listitem [ref=e62] [box=0,348,246,38]:
+              - link "My Info" [ref=e63] [cursor=pointer] [box=0,348,246,38]:
+                - /url: /web/index.php/pim/viewMyDetails
+            - listitem [ref=e70] [box=0,386,246,38]:
+              - link "Performance" [ref=e71] [cursor=pointer] [box=0,386,246,38]:
+                - /url: /web/index.php/performance/viewPerformanceModule
+            - listitem [ref=e80] [box=0,424,246,38]:
+              - link "Dashboard" [ref=e81] [cursor=pointer] [box=0,424,246,38]:
+                - /url: ""
+            - listitem [ref=e85] [box=0,462,246,38]:
+              - link "Directory" [ref=e86] [cursor=pointer] [box=0,462,246,38]:
+                - /url: /web/index.php/directory/viewDirectory
+            - listitem [ref=e90] [box=0,500,246,38]:
+              - link "Maintenance" [ref=e91] [cursor=pointer] [box=0,500,246,38]:
+                - /url: /web/index.php/maintenance/viewMaintenanceModule
+            - listitem [ref=e96] [box=0,538,246,38]:
+              - link "Claim" [ref=e97] [cursor=pointer] [box=0,538,246,38]:
+                - /url: /web/index.php/claim/viewClaimModule
+            - listitem [ref=e105] [box=0,576,246,38]:
+              - link "Buzz" [ref=e106] [cursor=pointer] [box=0,576,246,38]:
+                - /url: /web/index.php/buzz/viewBuzz
+    - banner [ref=e110] [box=0,0,1502,100]:
+      - generic [ref=e111] [box=0,0,1502,66]:
+        - generic [ref=e112] [box=304,8,805,50]:
+          - text: 
+          - heading "Dashboard" [level=6] [ref=e114] [box=304,25,70,17]
+        - link [ref=e116] [box=1164,11,117,47]:
+          - /url: https://orangehrm.com/open-source/upgrade-to-advanced
+          - button "Upgrade" [ref=e117] [cursor=pointer] [box=1164,11,117,47]
+        - list [ref=e123] [box=1256,6,198,54]:
+          - listitem [ref=e124] [box=1296,6,158,54]:
+            - generic [ref=e125] [cursor=pointer] [box=1296,6,158,54]:
+              - img "profile picture" [ref=e126] [box=1296,6,53,54]
+              - paragraph [ref=e127] [box=1357,26,67,13]: manda user
+              - generic [ref=e128] [box=1424,26,18,13]: 
+      - navigation "Topbar Menu" [ref=e130] [box=304,74,1150,36]:
+        - list [ref=e131] [box=304,74,1150,36]:
+          - button "" [ref=e133] [cursor=pointer] [box=1418,74,36,36]
+  - generic [ref=e135] [box=256,100,1246,1300]:
+    - generic [ref=e137] [box=354,132,1050,1188]:
+      - generic [ref=e139] [box=366,132,326,380]:
+        - generic [ref=e141] [box=378,144,109,17]:
+          - generic [ref=e142] [box=378,145,14,15]: 
+          - paragraph [ref=e143] [box=400,144,87,17]: Time at Work
+        - separator [ref=e144] [box=378,169,302,1]
+      - generic [ref=e148] [box=716,132,326,380]:
+        - generic [ref=e150] [box=728,144,96,17]:
+          - generic [ref=e151] [box=728,145,14,15]: 
+          - paragraph [ref=e152] [box=750,144,74,17]: My Actions
+        - separator [ref=e153] [box=728,169,302,1]
+        - generic [ref=e155] [box=728,217,302,206]:
+          - img "No Content" [ref=e156] [box=789,217,181,191]
+          - paragraph [ref=e157] [box=728,412,302,11]: No Pending Actions to Perform
+      - generic [ref=e159] [box=1066,132,326,380]:
+        - generic [ref=e161] [box=1078,144,115,17]:
+          - generic [ref=e162] [box=1078,145,14,15]: 
+          - paragraph [ref=e163] [box=1100,144,93,17]: Quick Launch
+        - separator [ref=e164] [box=1078,169,302,1]
+      - generic [ref=e168] [box=366,528,326,380]:
+        - generic [ref=e170] [box=378,540,142,17]:
+          - generic [ref=e171] [box=378,541,14,15]: 
+          - paragraph [ref=e172] [box=400,540,120,17]: Buzz Latest Posts
+        - separator [ref=e173] [box=378,565,302,1]
+      - generic [ref=e177] [box=716,528,326,380]:
+        - generic [ref=e178] [box=728,540,302,18]:
+          - paragraph [ref=e183] [box=754,541,182,17]: Employees on Leave Today
+          - generic [ref=e184] [cursor=pointer] [box=1014,540,16,18]: 
+        - separator [ref=e185] [box=728,566,302,1]
+      - generic [ref=e189] [box=1066,528,326,380]:
+        - generic [ref=e191] [box=1078,540,252,17]:
+          - generic [ref=e192] [box=1078,541,14,15]: 
+          - paragraph [ref=e193] [box=1100,540,230,17]: Employee Distribution by Sub Unit
+        - separator [ref=e194] [box=1078,565,302,1]
+      - generic [ref=e198] [box=366,924,326,380]:
+        - generic [ref=e200] [box=378,936,253,17]:
+          - generic [ref=e201] [box=378,937,14,15]: 
+          - paragraph [ref=e202] [box=400,936,231,17]: Employee Distribution by Location
+        - separator [ref=e203] [box=378,960,302,1]
+    - generic [ref=e206] [box=256,1352,1246,48]:
+      - paragraph [ref=e207] [box=304,1352,1150,15]: OrangeHRM OS 5.9.1
+      - paragraph [ref=e208] [box=304,1367,1150,15]:
+        - text: © 2005 - 2026
+        - link "OrangeHRM, Inc" [ref=e209] [cursor=pointer] [box=817,1367,96,14]:
+          - /url: http://www.orangehrm.com/
+        - text: . All rights reserved.

@@ -38,6 +38,46 @@ function validateIssueKey(issueKey) {
   return issueKey.toUpperCase();
 }
 
+function resolveWorkflowPath(filePath, directory, description) {
+  const resolvedPath = path.resolve(directory, filePath);
+  const relativePath = path.relative(directory, resolvedPath);
+  if (
+    relativePath === ".." ||
+    relativePath.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativePath)
+  ) {
+    throw new Error(`${description} must stay inside ${directory}.`);
+  }
+  return resolvedPath;
+}
+
+function parseCliArguments(args) {
+  const storyKey = args[0];
+  let planPath;
+  let reportPath;
+
+  for (let index = 1; index < args.length; index += 1) {
+    const option = args[index];
+    if (option !== "--plan" && option !== "--report") {
+      throw new Error(`Unknown coverage option "${option}".`);
+    }
+
+    const value = args[index + 1];
+    if (!value || value.startsWith("--")) {
+      throw new Error(`Coverage option "${option}" requires a path.`);
+    }
+
+    if (option === "--plan") {
+      planPath = value;
+    } else {
+      reportPath = value;
+    }
+    index += 1;
+  }
+
+  return { storyKey, planPath, reportPath };
+}
+
 function getCredentials(environment = process.env) {
   const requiredNames = [
     "JIRA_BASE_URL",
@@ -541,11 +581,20 @@ function buildCoverageReport(story, scenarios, linkedTests) {
   );
 }
 
-async function run(storyKeyArgument) {
+async function run(storyKeyArgument, options = {}) {
   loadLocalEnvironment();
   const storyKey = validateIssueKey(storyKeyArgument || "");
   const credentials = getCredentials();
-  const planPath = path.join(PLAN_DIRECTORY, `${storyKey}-plan.md`);
+  const planPath = resolveWorkflowPath(
+    options.planPath || `${storyKey}-plan.md`,
+    PLAN_DIRECTORY,
+    "Plan path",
+  );
+  const reportPath = resolveWorkflowPath(
+    options.reportPath || `${storyKey}-xray-coverage.md`,
+    REPORT_DIRECTORY,
+    "Coverage report path",
+  );
 
   if (!fs.existsSync(planPath)) {
     throw new Error(`Approved plan not found: ${planPath}`);
@@ -624,10 +673,6 @@ async function run(storyKeyArgument) {
   );
 
   fs.mkdirSync(REPORT_DIRECTORY, { recursive: true });
-  const reportPath = path.join(
-    REPORT_DIRECTORY,
-    `${storyKey}-xray-coverage.md`,
-  );
   fs.writeFileSync(reportPath, report, "utf8");
   console.log(`Read-only Xray coverage report written to ${reportPath}`);
   console.log(
@@ -636,10 +681,16 @@ async function run(storyKeyArgument) {
 }
 
 if (require.main === module) {
-  run(process.argv[2]).catch((error) => {
+  try {
+    const options = parseCliArguments(process.argv.slice(2));
+    run(options.storyKey, options).catch((error) => {
+      console.error(error.message);
+      process.exitCode = 1;
+    });
+  } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
-  });
+  }
 }
 
 module.exports = {
@@ -647,6 +698,8 @@ module.exports = {
   extractText,
   getLinkedIssueReferences,
   getTestsCoveringRequirement,
+  parseCliArguments,
   parsePlanScenarios,
+  resolveWorkflowPath,
   validateIssueKey,
 };

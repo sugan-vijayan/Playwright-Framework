@@ -4,6 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const {
+  askForCoverageReview,
   assertNonProductionTarget,
   createInitialState,
   createPermissionHandler,
@@ -17,10 +18,34 @@ const {
   redirectProfileOutputPath,
   updateStage,
   validateEnvironment,
+  validateStageOutput,
   validateStoryKey,
 } = require("./copilot-runner");
 
 const repositoryRoot = path.resolve(__dirname, "../..");
+
+test("coverage review fails closed when approval is unavailable or interrupted", async () => {
+  const prompt = "Review coverage";
+  assert.equal(await askForCoverageReview(null, prompt), false);
+  assert.equal(
+    await askForCoverageReview({
+      closed: false,
+      question: async () => "y",
+    }, prompt),
+    true,
+  );
+  assert.equal(
+    await askForCoverageReview({
+      closed: false,
+      question: async () => {
+        const error = new Error("Aborted with Ctrl+C");
+        error.code = "ABORT_ERR";
+        throw error;
+      },
+    }, prompt),
+    false,
+  );
+});
 
 test("validates Jira keys and rejects malformed input", () => {
   assert.equal(validateStoryKey("PTR-30"), "PTR-30");
@@ -55,6 +80,20 @@ test("blocks planning when the analyzer verdict is NOT READY", () => {
     false,
   );
   assert.equal(isNotReadyForPlanning("No verdict section"), false);
+});
+
+test("rejects analyzer output that is only a file-save error", () => {
+  assert.throws(
+    () => validateStageOutput(
+      "analyzer",
+      "Unable to save the report because editing is unavailable.",
+    ),
+    /did not produce a valid report/,
+  );
+  assert.doesNotThrow(() => validateStageOutput(
+    "analyzer",
+    "## 1. Summary\nStory is ready for planning.",
+  ));
 });
 
 test("redirects shared agent report paths to run-specific outputs", () => {
@@ -221,9 +260,13 @@ test("workflow stages only advance from pending to running and terminal", () => 
     runId: "run-1",
     targetOrigin: "https://qa.example.test",
   });
+  assert.equal(state.stages.xrayCoverage.status, "pending");
   updateStage(state, "analyzer", "running");
   updateStage(state, "analyzer", "completed");
+  updateStage(state, "xrayCoverage", "running");
+  updateStage(state, "xrayCoverage", "completed");
   assert.equal(state.stages.analyzer.status, "completed");
+  assert.equal(state.stages.xrayCoverage.status, "completed");
   assert.throws(
     () => updateStage(state, "analyzer", "running"),
     /Invalid workflow transition/,
