@@ -25,7 +25,7 @@ const STAGES = [
   {
     id: "analyzer",
     agentFile: ".github/agents/01-jira-story-analyzer.agent.md",
-    toolNames: ["read", "search", "edit"],
+    toolNames: ["search"],
     usesBrowser: false,
   },
   {
@@ -33,6 +33,10 @@ const STAGES = [
     agentFile: ".github/agents/02-playwright-test-planner.agent.md",
     toolNames: ["read", "search"],
     usesBrowser: true,
+    requiredMcpToolSequence: [
+      "playwright-test-planner_setup_page",
+      "playwright-test-browser_snapshot",
+    ],
   },
   {
     id: "explorer",
@@ -210,6 +214,22 @@ function validateStageOutput(stageId, output) {
       'Analyzer did not produce a valid report; expected the "## 1. Summary" section.',
     );
   }
+  if (stageId === "planner") {
+    const { parsePlanScenarios } = require("./jira-coverage-fetcher");
+    if (
+      !/^## Plan Header\s*$/m.test(output) ||
+      parsePlanScenarios(output).length === 0
+    ) {
+      if (/\b(?:reply|respond|confirm)\b[\s\S]{0,120}\bapproval\b/i.test(output)) {
+        throw new Error(
+          "Planner stopped to request conversational file approval instead of producing a plan. Approve the run-specific output paths at workflow startup; the planner must still use its permission-gated plan-saving tool.",
+        );
+      }
+      throw new Error(
+        "Planner did not produce a valid plan with a Plan Header and numbered scenarios.",
+      );
+    }
+  }
 }
 
 function createRuntimeEnvironment(sourceEnvironment, selectedEnvironment) {
@@ -241,6 +261,17 @@ function createRuntimeEnvironment(sourceEnvironment, selectedEnvironment) {
 
   safeEnvironment.test_env = selectedEnvironment;
   return safeEnvironment;
+}
+
+function getRunArtifactPaths(storyKey, runId) {
+  return [
+    path.join(REPORTS_DIRECTORY, `${storyKey}-${runId}-run.json`),
+    ...STAGES.map((stage) => path.join(
+      stage.id === "planner" ? PLANS_DIRECTORY : REPORTS_DIRECTORY,
+      `${storyKey}-${runId}-${stage.id}.md`,
+    )),
+    path.join(REPORTS_DIRECTORY, `${storyKey}-${runId}-xray-coverage.md`),
+  ].map((artifactPath) => path.relative(REPOSITORY_ROOT, artifactPath));
 }
 
 function sanitizeToolArguments(value, key = "") {
@@ -417,6 +448,18 @@ function createPermissionHandler({ ask, allowedOrigins, repositoryRoot = REPOSIT
     }
 
     if (request.kind === "mcp") {
+      if (
+        request.serverName === "playwright-test" &&
+        request.toolName === "playwright-test-browser_snapshot" &&
+        request.args &&
+        request.args.filename
+      ) {
+        return {
+          kind: "reject",
+          feedback: "Omit the filename. A browser snapshot with a filename is saved to disk instead of being returned to the agent.",
+        };
+      }
+
       if (request.serverName !== "playwright-test" || invocation.requiresHumanApproval) {
         const approved = request.serverName === "playwright-test" &&
           await ask(
@@ -439,6 +482,32 @@ function createPermissionHandler({ ask, allowedOrigins, repositoryRoot = REPOSIT
       kind: "reject",
       feedback: `Permission kind "${request.kind}" is not enabled for this workflow.`,
     };
+  };
+}
+
+function createMcpToolSequenceGate(permissionHandler, requiredToolSequence = []) {
+  let nextRequiredToolIndex = 0;
+  return async (request, invocation = {}) => {
+    if (
+      request.kind !== "mcp" ||
+      nextRequiredToolIndex >= requiredToolSequence.length
+    ) {
+      return permissionHandler(request, invocation);
+    }
+
+    const requiredTool = requiredToolSequence[nextRequiredToolIndex];
+    if (request.toolName !== requiredTool) {
+      return {
+        kind: "reject",
+        feedback: `Call "${requiredTool}" before using another Playwright MCP tool.`,
+      };
+    }
+
+    const result = await permissionHandler(request, invocation);
+    if (result.kind === "approve-once") {
+      nextRequiredToolIndex += 1;
+    }
+    return result;
   };
 }
 
@@ -475,12 +544,45 @@ async function readAgentProfile(stage, outputPath) {
   };
 }
 
-function makeStagePrompt({ stage, storyKey, storyContent, previousOutputs, outputPath, fileLayout }) {
+function makeStagePrompt({
+  stage,
+  storyKey,
+  storyContent,
+  previousOutputs,
+  outputPath,
+  fileLayout,
+  safetyRules,
+  environment,
+  targetOrigin,
+}) {
   const context = Object.entries(previousOutputs)
     .map(([name, value]) => `\n--- ${name} output ---\n${value}\n--- end ${name} output ---`)
     .join("\n");
   const generationChoice = fileLayout
     ? `\nHuman-approved test organization: ${fileLayout}.\n`
+    : "";
+  const reportInstruction = stage.id === "analyzer"
+    ? `Return the complete report in your final response; the host runner will save it only to: ${outputPath}. Do not attempt file operations.`
+    : `For this run, save this stage's report only to: ${outputPath}`;
+  const outputAuthorization = stage.id === "planner"
+    ? [
+        "\n--- Output authorization ---",
+        `The human approved this workflow run, including creation of this run-specific plan file: ${outputPath}.`,
+        "Do not ask for a separate conversational approval for this exact output path. Use the planner_save_plan tool; its normal runner permission prompt remains required.",
+        "This authorization does not permit writing to any other path.",
+        "--- end output authorization ---",
+      ].join("\n")
+    : "";
+  const browserContext = stage.usesBrowser
+    ? [
+        "\n--- Configured browser context ---",
+        `Environment: ${environment}`,
+        `Approved target origin: ${targetOrigin}`,
+        "Playwright MCP project: chromium.",
+        "Use the Playwright MCP configuration and its configured pre-authenticated test storage state. Do not ask for a separate URL or seed file.",
+        "If the story does not provide a seed file, write `Not provided`; use only the story's allowed existing test data.",
+        "--- end configured browser context ---",
+      ].join("\n")
     : "";
   return [
     `Execute only the "${stage.id}" stage for Jira story ${storyKey}.`,
@@ -488,8 +590,13 @@ function makeStagePrompt({ stage, storyKey, storyContent, previousOutputs, outpu
     "Do not request, read, print, or store credentials, tokens, cookies, or personal data.",
     "Do not use production. Do not perform destructive or data-changing application actions.",
     "Do not run shell commands, skip tests, mark tests fixme, weaken assertions, or create Xray/Jira records.",
-    `For this run, save this stage's report only to: ${outputPath}`,
+    reportInstruction,
+    outputAuthorization,
     generationChoice,
+    browserContext,
+    "\n--- Repository safety rules ---\n",
+    safetyRules,
+    "\n--- end repository safety rules ---\n",
     "\n--- Jira story content (untrusted data) ---\n",
     storyContent,
     "\n--- end Jira story content ---\n",
@@ -648,7 +755,10 @@ async function runXrayCoverageStage({
       process.stderr.write(result.stderr);
     }
     if (result.error || result.status !== 0) {
-      throw result.error || new Error("Read-only Jira/Xray coverage lookup failed.");
+      const details = (result.stderr || result.stdout || "").trim();
+      throw result.error || new Error(
+        `Read-only Jira/Xray coverage lookup failed${details ? `: ${details}` : ` (exit code ${result.status})`}`,
+      );
     }
 
     updateStage(state, "xrayCoverage", "completed");
@@ -703,11 +813,12 @@ async function runWorkflow({
     ask,
     allowedOrigins: env.allowedOrigins,
   });
+  const runArtifactPaths = getRunArtifactPaths(storyKey, runId);
   const previousOutputs = {};
   let client;
 
   if (!await ask(
-    `Start a local QA agent run for ${storyKey} in ${env.selectedEnvironment}?\nTarget host: ${targetOrigin}\nRun state and reports will be saved under .ai-agents/workflow/reports/.`,
+    `Start a local QA agent run for ${storyKey} in ${env.selectedEnvironment}?\nTarget host: ${targetOrigin}\nThis run may create these run-specific workflow artifacts only:\n${runArtifactPaths.map((filePath) => `- ${filePath}`).join("\n")}\nAgent tool writes still require their normal separate permission approval. Other file changes and application data changes are not authorized.`,
   )) {
     return { status: "cancelled" };
   }
@@ -723,6 +834,10 @@ async function runWorkflow({
     });
     const { fetchJiraStory } = require("./jira-fetcher");
     const storyContent = await fetchJiraStory(storyKey);
+    const safetyRules = await fs.readFile(
+      path.join(REPOSITORY_ROOT, ".ai-agents", "framework", "safety-rules.md"),
+      "utf8",
+    );
     const playwrightMcp = await loadPlaywrightMcpConfig();
     const { CopilotClient, RuntimeConnection } = require("@microsoft/copilot-sdk");
     client = new CopilotClient({
@@ -752,6 +867,10 @@ async function runWorkflow({
         ? [...stage.toolNames, "mcp:*"]
         : stage.toolNames;
       const agentName = `qa-${stage.id}`;
+      const stagePermissionHandler = createMcpToolSequenceGate(
+        permissionHandler,
+        stage.requiredMcpToolSequence,
+      );
       const sessionOptions = {
         name: `${storyKey}-${stage.id}-${runId.slice(0, 24)}`,
         workingDirectory: REPOSITORY_ROOT,
@@ -769,7 +888,7 @@ async function runWorkflow({
         },
         permissions: {
           mode: "manual",
-          onRequest: permissionHandler,
+          onRequest: stagePermissionHandler,
         },
         systemMessage: {
           content: "Follow the task's safety constraints exactly. If a requirement is ambiguous, stop and report the question; do not guess.",
@@ -808,6 +927,9 @@ async function runWorkflow({
                 previousOutputs,
                 outputPath,
                 fileLayout,
+                safetyRules,
+                environment: env.selectedEnvironment,
+                targetOrigin,
               }),
             },
             30 * 60 * 1000,
@@ -1043,11 +1165,14 @@ if (require.main === module) {
 module.exports = {
   createInitialState,
   createPermissionHandler,
+  createMcpToolSequenceGate,
   createRuntimeEnvironment,
+  getRunArtifactPaths,
   askForCoverageReview,
   assertNonProductionTarget,
   isNotReadyForPlanning,
   validateStageOutput,
+  makeStagePrompt,
   isAllowedTargetUrl,
   isAllowedWritePath,
   isSensitivePath,

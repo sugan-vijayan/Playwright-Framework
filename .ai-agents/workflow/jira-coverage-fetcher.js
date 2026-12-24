@@ -284,13 +284,16 @@ function extractText(value) {
 
 function parsePlanScenarios(planText) {
   const scenarios = [];
-  const scenarioHeading = /^####\s+(\d+(?:\.\d+)*)\s+(.+)$/gm;
+  const scenarioHeading = /^####\s+(\d+(?:\.\d+)*)(?:\.)?\s+(.+)$/gm;
   let match;
 
   while ((match = scenarioHeading.exec(planText)) !== null) {
+    const duplicateId = new RegExp(
+      `^${match[1].replace(/\./g, "\\.")}(?:\\.)?\\s+`,
+    );
     scenarios.push({
       id: match[1],
-      name: match[2].trim(),
+      name: match[2].trim().replace(duplicateId, "").trim(),
     });
   }
 

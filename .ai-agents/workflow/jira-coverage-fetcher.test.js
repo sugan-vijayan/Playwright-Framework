@@ -122,12 +122,15 @@ test("extractText converts Jira ADF paragraphs to readable text", () => {
 
 test("parsePlanScenarios reads stable scenario IDs and names", () => {
   const scenarios = parsePlanScenarios(
-    "#### 1.1 Navigate to Leave\n#### 3.2 Verify records\n",
+    "#### 1.1 Navigate to Leave\n" +
+    "#### 3.2 Verify records\n" +
+    "#### 4.1. 4.1 Loading state times out\n",
   );
 
   assert.deepEqual(scenarios, [
     { id: "1.1", name: "Navigate to Leave" },
     { id: "3.2", name: "Verify records" },
+    { id: "4.1", name: "Loading state times out" },
   ]);
 });
 

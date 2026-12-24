@@ -64,7 +64,7 @@ For each scenario in the test plan:
 3. Document verified element selectors (prefer `getByRole`, `getByLabel`, `getByTestId`, or scoped CSS locators — avoid brittle XPath).
 4. Record the interaction flow and any dynamic states (loading spinners, toast messages vs. inline headers).
 ## Element Discovery
-- Use browser_snapshot to capture page structure
+- Use `browser_snapshot` without a `filename` so the page structure is returned in the tool result; do not save snapshots to disk
 - Use browser_evaluate to inspect element properties
 - Document accessible names and roles for proper selectors
 - Note any custom components that need special handling

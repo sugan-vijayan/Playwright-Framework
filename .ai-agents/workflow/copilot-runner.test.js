@@ -7,12 +7,15 @@ const {
   askForCoverageReview,
   assertNonProductionTarget,
   createInitialState,
+  createMcpToolSequenceGate,
   createPermissionHandler,
   createRuntimeEnvironment,
+  getRunArtifactPaths,
   isAllowedTargetUrl,
   isAllowedWritePath,
   isNotReadyForPlanning,
   isSensitivePath,
+  makeStagePrompt,
   parseAgentProfile,
   persistStageOutput,
   redirectProfileOutputPath,
@@ -94,6 +97,80 @@ test("rejects analyzer output that is only a file-save error", () => {
     "analyzer",
     "## 1. Summary\nStory is ready for planning.",
   ));
+});
+
+test("rejects planner output without the required plan structure", () => {
+  assert.throws(
+    () => validateStageOutput("planner", "I need a seed file before planning."),
+    /Plan Header and numbered scenarios/,
+  );
+  assert.doesNotThrow(() => validateStageOutput(
+    "planner",
+    "## Plan Header\nScope: navigation\n#### 1.1. 1.1 Navigate to My Leave",
+  ));
+});
+
+test("reports when planner pauses for conversational file approval", () => {
+  assert.throws(
+    () => validateStageOutput(
+      "planner",
+      "Before writing, confirm the requested file change.\nReply with explicit approval.",
+    ),
+    /stopped to request conversational file approval/,
+  );
+});
+
+test("gives the read-only analyzer its inputs and host-managed report instruction", () => {
+  const prompt = makeStagePrompt({
+    stage: { id: "analyzer" },
+    storyKey: "PTR-30",
+    storyContent: "Story body and acceptance criteria",
+    previousOutputs: {},
+    outputPath: "reports/PTR-30-analyzer.md",
+    safetyRules: "Keep analysis read-only.",
+  });
+
+  assert.match(prompt, /Return the complete report in your final response/);
+  assert.match(prompt, /the host runner will save it only to/);
+  assert.match(prompt, /Keep analysis read-only/);
+  assert.match(prompt, /Do not attempt file operations/);
+});
+
+test("provides the planner configured target and storage-state context", () => {
+  const prompt = makeStagePrompt({
+    stage: { id: "planner", usesBrowser: true },
+    storyKey: "PTR-30",
+    storyContent: "Use the pre-authenticated Admin session.",
+    previousOutputs: {},
+    outputPath: "plans/PTR-30-plan.md",
+    safetyRules: "Do not use production.",
+    environment: "qaGe2",
+    targetOrigin: "https://opensource-demo.orangehrmlive.com",
+  });
+
+  assert.match(prompt, /Environment: qaGe2/);
+  assert.match(prompt, /Playwright MCP project: chromium/);
+  assert.match(prompt, /Do not ask for a separate URL or seed file/);
+  assert.match(prompt, /human approved this workflow run/);
+  assert.match(prompt, /normal runner permission prompt remains required/);
+  assert.match(prompt, /does not permit writing to any other path/);
+});
+
+test("lists the run-specific planner output in the startup authorization paths", () => {
+  const paths = getRunArtifactPaths("PTR-30", "run-1");
+
+  assert.ok(paths.includes(path.join(
+    ".ai-agents",
+    "workflow",
+    "plans",
+    "PTR-30-run-1-planner.md",
+  )));
+  assert.ok(paths.includes(path.join(
+    ".ai-agents",
+    "workflow",
+    "reports",
+    "PTR-30-run-1-run.json",
+  )));
 });
 
 test("redirects shared agent report paths to run-specific outputs", () => {
@@ -251,6 +328,72 @@ test("permission handler rejects shell and asks before writes and browser action
 
   assert.equal(prompts.length, 2);
   assert.match(prompts[0], /PTR-30\.spec\.ts/);
+});
+
+test("rejects browser snapshots that save to disk instead of returning page structure", async () => {
+  const permissionHandler = createPermissionHandler({
+    ask: async () => {
+      throw new Error("Snapshot saving should be rejected before prompting.");
+    },
+    allowedOrigins: new Set(["https://qa.example.test"]),
+  });
+
+  const result = await permissionHandler({
+    kind: "mcp",
+    serverName: "playwright-test",
+    toolName: "playwright-test-browser_snapshot",
+    args: { filename: "dashboard-after-load.yaml" },
+  });
+
+  assert.equal(result.kind, "reject");
+  assert.match(result.feedback, /instead of being returned to the agent/);
+});
+
+test("enforces planner setup and snapshot before other MCP tools", async () => {
+  const delegatedTools = [];
+  const permissionGate = createMcpToolSequenceGate(
+    async (request) => {
+      delegatedTools.push(request.toolName);
+      return { kind: "approve-once" };
+    },
+    ["playwright-test-planner_setup_page", "playwright-test-browser_snapshot"],
+  );
+
+  const navigationResult = await permissionGate({
+    kind: "mcp",
+    toolName: "playwright-test-browser_navigate",
+  });
+  assert.equal(navigationResult.kind, "reject");
+  assert.deepEqual(delegatedTools, []);
+
+  const setupResult = await permissionGate({
+    kind: "mcp",
+    toolName: "playwright-test-planner_setup_page",
+  });
+  assert.equal(setupResult.kind, "approve-once");
+
+  const secondNavigationResult = await permissionGate({
+    kind: "mcp",
+    toolName: "playwright-test-browser_navigate",
+  });
+  assert.equal(secondNavigationResult.kind, "reject");
+
+  const snapshotResult = await permissionGate({
+    kind: "mcp",
+    toolName: "playwright-test-browser_snapshot",
+  });
+  assert.equal(snapshotResult.kind, "approve-once");
+
+  const finalNavigationResult = await permissionGate({
+    kind: "mcp",
+    toolName: "playwright-test-browser_navigate",
+  });
+  assert.equal(finalNavigationResult.kind, "approve-once");
+  assert.deepEqual(delegatedTools, [
+    "playwright-test-planner_setup_page",
+    "playwright-test-browser_snapshot",
+    "playwright-test-browser_navigate",
+  ]);
 });
 
 test("workflow stages only advance from pending to running and terminal", () => {

@@ -47,7 +47,9 @@ You will:
 
 1. **Navigate and Explore**
    - Invoke the `planner_setup_page` tool once to set up page before using any other tools
-   - Explore the browser snapshot
+   - Use the environment, target origin, Chromium project, and pre-authenticated storage state supplied by the workflow runner; do not ask the user to repeat this configuration
+   - A separate seed file is not required when none is provided; write **Seed: Not provided** and use only the story-authorized existing test data
+   - Call `browser_snapshot` without a `filename` so the page structure is returned in the tool result
    - Do not take screenshots unless absolutely necessary
    - Use `browser_*` tools to navigate and discover interface
    - Thoroughly explore the interface, identifying all interactive elements, forms, navigation paths, and functionality
@@ -80,8 +82,8 @@ You will:
 
 5. **Create Documentation**
 
-   <!-- Submit your test plan using `planner_save_plan` tool. -->
-   Save the complete test plan to the exact file path requested by the user (e.g., `.ai-agents/workflow/plans/<STORY-KEY>-plan.md`) using the file creation/edit tool.
+   Submit the complete test plan using the `planner_save_plan` tool to the exact run-specific output path supplied by the workflow runner.
+   The workflow startup approval authorizes this exact output path. Do not pause to request separate conversational approval; the tool call remains subject to the runner's normal permission prompt. Do not write to any other path.
 
 **Quality Standards**:
 - Write steps that are specific enough for any tester to follow
@@ -111,7 +113,10 @@ Then list scenarios exactly as before (### N. Suite name, **Seed:**, #### N.M Sc
 - **Tag:** @smoke or @regression
 
 Rules:
-- Scenario numbers (for example 1.1, 2.3) are the IDs used for traceability. Keep them stable.
+- Scenario numbers (for example 1.1, 2.3) are the IDs used for traceability. Keep them stable and include each ID exactly once in its heading, using `#### 1.1 Scenario name`.
+- Use clarifications already present in the Jira story as authoritative; do not ask for them again.
+- Do not block planning on URLs, seed files, browser setup, viewport semantics, or locator/DOM choices that are provided by the runner or can be resolved from the configured application. Record a reasonable implementation assumption instead.
+- Ask an open question only when unresolved product behavior changes the expected pass/fail outcome and cannot be determined from the story or the application.
 - Happy path and critical negative scenarios get @smoke tag (critical for regression)
 - All other scenarios get @regression tag
 - P1 scenarios should be tagged @smoke

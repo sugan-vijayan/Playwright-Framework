@@ -1,0 +1,187 @@
+- generic [ref=e3]:
+  - generic:
+    - complementary [ref=e4]:
+      - navigation "Sidepanel" [ref=e5]:
+        - generic [ref=e6]:
+          - link [ref=e7] [cursor=pointer]:
+            - /url: https://www.orangehrm.com/
+            - img "client brand banner" [ref=e9]
+          - text: 
+        - generic [ref=e10]:
+          - generic [ref=e11]:
+            - generic [ref=e12]:
+              - textbox "Search" [ref=e15]
+              - button "" [ref=e16] [cursor=pointer]
+            - separator [ref=e18]
+          - list [ref=e19]:
+            - listitem [ref=e20]:
+              - link "Admin" [ref=e21] [cursor=pointer]:
+                - /url: /web/index.php/admin/viewAdminModule
+            - listitem [ref=e25]:
+              - link "PIM" [ref=e26] [cursor=pointer]:
+                - /url: /web/index.php/pim/viewPimModule
+            - listitem [ref=e41]:
+              - link "Leave" [ref=e42] [cursor=pointer]:
+                - /url: /web/index.php/leave/viewLeaveModule
+            - listitem [ref=e46]:
+              - link "Time" [ref=e47] [cursor=pointer]:
+                - /url: /web/index.php/time/viewTimeModule
+            - listitem [ref=e54]:
+              - link "Recruitment" [ref=e55] [cursor=pointer]:
+                - /url: /web/index.php/recruitment/viewRecruitmentModule
+            - listitem [ref=e62]:
+              - link "My Info" [ref=e63] [cursor=pointer]:
+                - /url: /web/index.php/pim/viewMyDetails
+            - listitem [ref=e70]:
+              - link "Performance" [ref=e71] [cursor=pointer]:
+                - /url: /web/index.php/performance/viewPerformanceModule
+            - listitem [ref=e80]:
+              - link "Dashboard" [ref=e81] [cursor=pointer]:
+                - /url: ""
+            - listitem [ref=e85]:
+              - link "Directory" [ref=e86] [cursor=pointer]:
+                - /url: /web/index.php/directory/viewDirectory
+            - listitem [ref=e90]:
+              - link "Maintenance" [ref=e91] [cursor=pointer]:
+                - /url: /web/index.php/maintenance/viewMaintenanceModule
+            - listitem [ref=e96]:
+              - link "Claim" [ref=e97] [cursor=pointer]:
+                - /url: /web/index.php/claim/viewClaimModule
+            - listitem [ref=e105]:
+              - link "Buzz" [ref=e106] [cursor=pointer]:
+                - /url: /web/index.php/buzz/viewBuzz
+    - banner [ref=e110]:
+      - generic [ref=e111]:
+        - generic [ref=e112]:
+          - text: 
+          - heading "Dashboard" [level=6] [ref=e114]
+        - link [ref=e116]:
+          - /url: https://orangehrm.com/open-source/upgrade-to-advanced
+          - button "Upgrade" [ref=e117] [cursor=pointer]
+        - list [ref=e123]:
+          - listitem [ref=e124]:
+            - generic [ref=e125] [cursor=pointer]:
+              - img "profile picture" [ref=e126]
+              - paragraph [ref=e127]: John Doe
+              - generic [ref=e128]: 
+      - navigation "Topbar Menu" [ref=e130]:
+        - list [ref=e131]:
+          - button "" [ref=e133] [cursor=pointer]
+  - generic [ref=e135]:
+    - generic [ref=e137]:
+      - generic [ref=e139]:
+        - generic [ref=e141]:
+          - generic [ref=e142]: 
+          - paragraph [ref=e143]: Time at Work
+        - separator [ref=e144]
+        - generic [ref=e146]:
+          - generic [ref=e147]:
+            - img "profile picture" [ref=e149]
+            - generic [ref=e150]:
+              - paragraph [ref=e151]: Punched Out
+              - paragraph [ref=e152]: "Punched Out: Mar 29th at 01:19 PM (GMT 7)"
+          - generic [ref=e153]:
+            - generic [ref=e154]: 0h 0m Today
+            - button "" [ref=e155] [cursor=pointer]
+          - separator [ref=e157]
+          - generic [ref=e158]:
+            - generic [ref=e159]:
+              - paragraph [ref=e160]: This Week
+              - paragraph [ref=e161]: Dec 21 - Dec 27
+            - generic [ref=e162]:
+              - generic [ref=e163]: 
+              - paragraph [ref=e164]: 0h 0m
+      - generic [ref=e168]:
+        - generic [ref=e170]:
+          - generic [ref=e171]: 
+          - paragraph [ref=e172]: My Actions
+        - separator [ref=e173]
+        - generic [ref=e176]:
+          - button [ref=e177] [cursor=pointer]
+          - paragraph [ref=e183] [cursor=pointer]: (1) Pending Self Review
+      - generic [ref=e185]:
+        - generic [ref=e187]:
+          - generic [ref=e188]: 
+          - paragraph [ref=e189]: Quick Launch
+        - separator [ref=e190]
+        - generic [ref=e192]:
+          - generic [ref=e193]:
+            - button "Assign Leave" [ref=e194] [cursor=pointer]
+            - generic "Assign Leave" [ref=e197]:
+              - paragraph [ref=e198]: Assign Leave
+          - generic [ref=e199]:
+            - button "Leave List" [ref=e200] [cursor=pointer]
+            - generic "Leave List" [ref=e207]:
+              - paragraph [ref=e208]: Leave List
+          - generic [ref=e209]:
+            - button "Timesheets" [ref=e210] [cursor=pointer]
+            - generic "Timesheets" [ref=e216]:
+              - paragraph [ref=e217]: Timesheets
+          - generic [ref=e218]:
+            - button "Apply Leave" [ref=e219] [cursor=pointer]
+            - generic "Apply Leave" [ref=e222]:
+              - paragraph [ref=e223]: Apply Leave
+          - generic [ref=e224]:
+            - button "My Leave" [ref=e225] [cursor=pointer]
+            - generic "My Leave" [ref=e230]:
+              - paragraph [ref=e231]: My Leave
+          - generic [ref=e232]:
+            - button "My Timesheet" [ref=e233] [cursor=pointer]
+            - generic "My Timesheet" [ref=e236]:
+              - paragraph [ref=e237]: My Timesheet
+      - generic [ref=e239]:
+        - generic [ref=e241]:
+          - generic [ref=e242]: 
+          - paragraph [ref=e243]: Buzz Latest Posts
+        - separator [ref=e244]
+        - generic [ref=e247]:
+          - generic [ref=e248] [cursor=pointer]:
+            - img "profile picture" [ref=e250]
+            - generic [ref=e251]:
+              - paragraph [ref=e252]: John Mike Doe
+              - paragraph [ref=e253]: 2026-24-12 12:07 PM
+          - separator [ref=e254]
+          - paragraph [ref=e255]: BeeFlux post 848be9
+      - generic [ref=e257]:
+        - generic [ref=e258]:
+          - paragraph [ref=e263]: Employees on Leave Today
+          - generic [ref=e264] [cursor=pointer]: 
+        - separator [ref=e265]
+        - generic [ref=e267]:
+          - img "No Content" [ref=e268]
+          - paragraph [ref=e269]: No Employees are on Leave Today
+      - generic [ref=e271]:
+        - generic [ref=e273]:
+          - generic [ref=e274]: 
+          - paragraph [ref=e275]: Employee Distribution by Sub Unit
+        - separator [ref=e276]
+        - list [ref=e281]:
+          - listitem [ref=e282] [cursor=pointer]:
+            - generic "Engineering" [ref=e284]
+          - listitem [ref=e285] [cursor=pointer]:
+            - generic "Human Resources" [ref=e287]
+          - listitem [ref=e288] [cursor=pointer]:
+            - generic "Administration" [ref=e290]
+          - listitem [ref=e291] [cursor=pointer]:
+            - generic "Client Services" [ref=e293]
+          - listitem [ref=e294] [cursor=pointer]:
+            - generic "Unassigned" [ref=e296]
+      - generic [ref=e298]:
+        - generic [ref=e300]:
+          - generic [ref=e301]: 
+          - paragraph [ref=e302]: Employee Distribution by Location
+        - separator [ref=e303]
+        - list [ref=e308]:
+          - listitem [ref=e309] [cursor=pointer]:
+            - generic "Texas R&D" [ref=e311]
+          - listitem [ref=e312] [cursor=pointer]:
+            - generic "New York Sales Office" [ref=e314]
+          - listitem [ref=e315] [cursor=pointer]:
+            - generic "Unassigned" [ref=e317]
+    - generic [ref=e318]:
+      - paragraph [ref=e319]: OrangeHRM OS 5.9.1
+      - paragraph [ref=e320]:
+        - text: © 2005 - 2026
+        - link "OrangeHRM, Inc" [ref=e321] [cursor=pointer]:
+          - /url: http://www.orangehrm.com/
+        - text: . All rights reserved.
