@@ -319,6 +319,16 @@ function sanitizeToolArguments(value, key = "") {
   return value;
 }
 
+function requiresPlaywrightMcpApproval(toolName) {
+  const normalizedToolName = toolName.replace(/^playwright-test[-/]/, "");
+  return !normalizedToolName.startsWith("browser_") &&
+    ![
+      "planner_setup_page",
+      "generator_setup_page",
+      "generator_read_log",
+    ].includes(normalizedToolName);
+}
+
 function getAllowedOrigins(environmentConfig) {
   const origins = new Set();
   for (const variableName of ["BASE_URL", "LOGIN_URL", "DASHBOARD_URL"]) {
@@ -487,14 +497,12 @@ function createPermissionHandler({ ask, allowedOrigins, repositoryRoot = REPOSIT
         };
       }
 
-      if (request.serverName !== "playwright-test" || invocation.requiresHumanApproval) {
-        const approved = request.serverName === "playwright-test" &&
-          await ask(
-            `Agent requests Playwright MCP action "${request.toolName}"\nArguments: ${JSON.stringify(sanitizeToolArguments(request.args || {}))}`,
-          );
-        return approved
-          ? { kind: "approve-once" }
-          : { kind: "reject", feedback: "This MCP action was not approved." };
+      if (request.serverName !== "playwright-test") {
+        return { kind: "reject", feedback: "This MCP server is not enabled for the workflow." };
+      }
+
+      if (!requiresPlaywrightMcpApproval(request.toolName)) {
+        return { kind: "approve-once" };
       }
 
       const approved = await ask(

@@ -415,6 +415,48 @@ test("permission handler rejects shell and asks before writes and browser action
   assert.match(prompts[0], /PTR-30\.spec\.ts/);
 });
 
+test("skips browser MCP prompts but keeps planner and generator write prompts", async () => {
+  const prompts = [];
+  const permissionHandler = createPermissionHandler({
+    ask: async (prompt) => {
+      prompts.push(prompt);
+      return true;
+    },
+    allowedOrigins: new Set(["https://qa.example.test"]),
+  });
+
+  for (const toolName of [
+    "playwright-test-browser_click",
+    "playwright-test-planner_setup_page",
+    "playwright-test-generator_setup_page",
+    "playwright-test-generator_read_log",
+  ]) {
+    const result = await permissionHandler({
+      kind: "mcp",
+      serverName: "playwright-test",
+      toolName,
+    }, { requiresHumanApproval: true });
+    assert.equal(result.kind, "approve-once");
+  }
+
+  for (const toolName of [
+    "playwright-test-planner_save_plan",
+    "playwright-test-generator_write_test",
+  ]) {
+    const result = await permissionHandler({
+      kind: "mcp",
+      serverName: "playwright-test",
+      toolName,
+      args: { fileName: "approved-output.md" },
+    });
+    assert.equal(result.kind, "approve-once");
+  }
+
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /planner_save_plan/);
+  assert.match(prompts[1], /generator_write_test/);
+});
+
 test("serializes concurrent permission requests so every approval prompt is delivered", async () => {
   const events = [];
   let releaseFirst;
