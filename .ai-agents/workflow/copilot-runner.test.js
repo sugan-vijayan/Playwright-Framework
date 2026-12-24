@@ -239,6 +239,9 @@ test("gives generator exact-file tool approval and host-managed report instructi
   assert.match(prompt, /Do not ask for conversational approval/);
   assert.match(prompt, /generator_write_test/);
   assert.match(prompt, /wait for approval before writing/);
+  assert.match(prompt, /propose the exact change using the file-edit tool/);
+  assert.match(prompt, /Do not stop or ask conversationally just because separate approval is required/);
+  assert.match(prompt, /Startup approval and spec approval do not authorize these files/);
 });
 
 test("lists the run-specific planner output in the startup authorization paths", () => {

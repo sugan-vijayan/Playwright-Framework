@@ -3,8 +3,9 @@
 These rules apply to all AI agents in `.github/agents/` and workflows in `.ai-agents/workflow/`.
 
 ## Permission Before Action
-- Before creating, modifying, renaming or deleting ANY file, state exactly what you will do (file path and a one-line summary) and wait for explicit approval from the human.
+- Before creating, modifying, renaming or deleting ANY file, obtain explicit human approval for the exact path and change. In the local QA workflow, request that approval through the normal host permission prompt for the file-edit tool; do not ask conversationally before making the permission-gated request.
 - Exception for the local QA workflow: the human's explicit approval at startup authorizes only the run-specific artifact paths listed in that prompt. The agent must not ask for a second conversational approval for those exact paths, but the normal host permission prompt for each agent tool call remains required. Any other path requires separate approval.
+- In the local QA workflow, request an edit through the file-edit tool for any necessary non-artifact change in an allowed directory. The tool request must identify the exact path and purpose; the runner's host permission prompt is the required separate approval. Do not stop or ask conversationally just because that approval is needed; wait for the tool's permission result. If permission is denied, stop without claiming the change was made.
 - Before running any terminal command, show the command and wait for approval.
 - Make one change at a time. Never batch unrelated changes without approval.
 - Run browser actions only against the test environment (qaGe1, qaGe2, staging), never production.

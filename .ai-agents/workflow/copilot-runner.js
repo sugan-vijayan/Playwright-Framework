@@ -600,6 +600,14 @@ function makeStagePrompt({
         "--- end test file permission ---",
       ].join("\n")
     : "";
+  const pageObjectWriteAuthorization = stage.id === "generator"
+    ? [
+        "\n--- Page Object file permission ---",
+        "If a required Page Object, PageObjectsManager, or fixture change is missing and its behavior is confirmed, propose the exact change using the file-edit tool. Do not stop or ask conversationally just because separate approval is required; the runner will show the exact path and change in its host permission prompt.",
+        "Wait for that permission result before proceeding. A denied request means stop and report Status: Blocked without claiming the change was made. Startup approval and spec approval do not authorize these files.",
+        "--- end Page Object file permission ---",
+      ].join("\n")
+    : "";
   const browserContext = stage.usesBrowser
     ? [
         "\n--- Configured browser context ---",
@@ -624,6 +632,7 @@ function makeStagePrompt({
     reportInstruction,
     outputAuthorization,
     testWriteAuthorization,
+    pageObjectWriteAuthorization,
     generationChoice,
     browserContext,
     "\n--- Repository safety rules ---\n",
@@ -856,7 +865,7 @@ async function runWorkflow({
   let client;
 
   if (!await ask(
-    `Start a local QA agent run for ${storyKey} in ${env.selectedEnvironment}?\nTarget host: ${targetOrigin}\nThis run may create these run-specific workflow artifacts only:\n${runArtifactPaths.map((filePath) => `- ${filePath}`).join("\n")}\nAgent tool writes still require their normal separate permission approval. Other file changes and application data changes are not authorized.`,
+    `Start a local QA agent run for ${storyKey} in ${env.selectedEnvironment}?\nTarget host: ${targetOrigin}\nThis run may create these run-specific workflow artifacts:\n${runArtifactPaths.map((filePath) => `- ${filePath}`).join("\n")}\nStartup approval covers only these artifacts. Other permitted file changes must be requested through their tool and approved separately. Application data changes are not authorized.`,
   )) {
     return { status: "cancelled" };
   }
