@@ -19,11 +19,14 @@
     "multiuser:staging": "cross-env test_env=staging node Utlity-Helpers/run-multiuser-scenario.js",
     "multiuser:prod": "cross-env test_env=prod node Utlity-Helpers/run-multiuser-scenario.js",
     "qa:workflow": "node --env-file=environmentConfig/.env.local .ai-agents/workflow/orchestrator.js",
+    "qa:agent": "node .ai-agents/workflow/copilot-runner.js",
     "jira:coverage": "node .ai-agents/workflow/jira-coverage-fetcher.js",
-    "test:jira-coverage": "node --test .ai-agents/workflow/jira-coverage-fetcher.test.js"
+    "test:jira-coverage": "node --test .ai-agents/workflow/jira-coverage-fetcher.test.js",
+    "test:copilot-runner": "node --test .ai-agents/workflow/copilot-runner.test.js"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
+    "@microsoft/copilot-sdk": "^2.0.16",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "axios": "^1.22.0",

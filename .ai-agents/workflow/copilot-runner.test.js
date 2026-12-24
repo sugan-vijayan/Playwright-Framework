@@ -1,0 +1,231 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const {
+  assertNonProductionTarget,
+  createInitialState,
+  createPermissionHandler,
+  createRuntimeEnvironment,
+  isAllowedTargetUrl,
+  isAllowedWritePath,
+  isNotReadyForPlanning,
+  isSensitivePath,
+  parseAgentProfile,
+  persistStageOutput,
+  redirectProfileOutputPath,
+  updateStage,
+  validateEnvironment,
+  validateStoryKey,
+} = require("./copilot-runner");
+
+const repositoryRoot = path.resolve(__dirname, "../..");
+
+test("validates Jira keys and rejects malformed input", () => {
+  assert.equal(validateStoryKey("PTR-30"), "PTR-30");
+  assert.throws(() => validateStoryKey("../PTR-30"), /Jira story key/);
+});
+
+test("allows only non-production environment labels", () => {
+  assert.equal(validateEnvironment("qaGe2"), "qaGe2");
+  assert.throws(() => validateEnvironment("prod"), /production is disabled/);
+});
+
+test("parses an agent profile body without its frontmatter", () => {
+  const parsed = parseAgentProfile(
+    "---\nname: qa-reviewer\ndescription: 'Reviews tests'\n---\nPrompt body",
+  );
+  assert.equal(parsed.description, "Reviews tests");
+  assert.equal(parsed.prompt, "Prompt body");
+  assert.throws(() => parseAgentProfile("Prompt without metadata"), /frontmatter/);
+});
+
+test("blocks planning when the analyzer verdict is NOT READY", () => {
+  assert.equal(
+    isNotReadyForPlanning(
+      "## 7. Readiness Verdict\n**NOT READY.** Clarify gaps before planning.",
+    ),
+    true,
+  );
+  assert.equal(
+    isNotReadyForPlanning(
+      "## 7. Readiness Verdict\n**READY FOR PLANNING.**",
+    ),
+    false,
+  );
+  assert.equal(isNotReadyForPlanning("No verdict section"), false);
+});
+
+test("redirects shared agent report paths to run-specific outputs", () => {
+  const prompt = "Save to .ai-agents/workflow/reports/<STORY-KEY>-analyzer.md";
+  const outputPath = path.join(
+    repositoryRoot,
+    ".ai-agents",
+    "workflow",
+    "reports",
+    "PTR-30-run-1-analyzer.md",
+  );
+  assert.equal(
+    redirectProfileOutputPath(prompt, "analyzer", outputPath),
+    "Save to .ai-agents/workflow/reports/PTR-30-run-1-analyzer.md",
+  );
+});
+
+test("preserves agent-written reports and saves response text when no report exists", async () => {
+  const temporaryDirectory = await fs.mkdtemp(
+    path.join(os.tmpdir(), "copilot-runner-"),
+  );
+  try {
+    const savedReportPath = path.join(temporaryDirectory, "saved.md");
+    const responseOnlyPath = path.join(temporaryDirectory, "response.md");
+    await fs.writeFile(savedReportPath, "Detailed agent report\n", "utf8");
+
+    assert.equal(
+      await persistStageOutput(savedReportPath, "Short response"),
+      "Detailed agent report",
+    );
+    assert.equal(
+      await fs.readFile(savedReportPath, "utf8"),
+      "Detailed agent report\n",
+    );
+    assert.equal(
+      await persistStageOutput(responseOnlyPath, "Response-only report"),
+      "Response-only report",
+    );
+    assert.equal(
+      await fs.readFile(responseOnlyPath, "utf8"),
+      "Response-only report\n",
+    );
+  } finally {
+    await fs.rm(temporaryDirectory, { recursive: true, force: true });
+  }
+});
+
+test("denies secrets and confines agent writes to approved folders", () => {
+  assert.equal(
+    isSensitivePath(path.join(repositoryRoot, "environmentConfig", ".env.local")),
+    true,
+  );
+  assert.equal(
+    isSensitivePath(path.join(repositoryRoot, "Utlity-Helpers", "StorageStateAuth", "state.json")),
+    true,
+  );
+  assert.equal(
+    isAllowedWritePath(path.join(repositoryRoot, "tests", "PTR-30.spec.ts")),
+    true,
+  );
+  assert.equal(
+    isAllowedWritePath(path.join(repositoryRoot, ".github", "workflows", "deploy.yml")),
+    false,
+  );
+  assert.equal(
+    isAllowedWritePath(path.join(repositoryRoot, "tests", "..", "environmentConfig", ".env.local")),
+    false,
+  );
+});
+
+test("permits browser URLs only on configured HTTPS origins", () => {
+  const origins = new Set(["https://qa.example.test"]);
+  assert.equal(isAllowedTargetUrl("https://qa.example.test/login", origins), true);
+  assert.equal(isAllowedTargetUrl("http://qa.example.test/login", origins), false);
+  assert.equal(isAllowedTargetUrl("https://prod.example.test/login", origins), false);
+});
+
+test("blocks selected environment URLs that overlap production", () => {
+  const sharedDemo = {
+    BASE_URL: "https://opensource-demo.orangehrmlive.com",
+    LOGIN_URL: "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login",
+    DASHBOARD_URL: "https://opensource-demo.orangehrmlive.com/web/index.php/dashboard",
+  };
+  const qa = {
+    BASE_URL: "https://qa.example.test",
+    LOGIN_URL: "https://qa.example.test/login",
+    DASHBOARD_URL: "https://qa.example.test/dashboard",
+  };
+  const prod = {
+    BASE_URL: "https://prod.example.test",
+    LOGIN_URL: "https://prod.example.test/login",
+    DASHBOARD_URL: "https://prod.example.test/dashboard",
+  };
+  assert.deepEqual(
+    [...assertNonProductionTarget(qa, prod)],
+    ["https://qa.example.test"],
+  );
+  assert.throws(
+    () => assertNonProductionTarget(qa, { ...prod, BASE_URL: qa.BASE_URL }),
+    /shares the production origin/,
+  );
+  assert.deepEqual(
+    [...assertNonProductionTarget(sharedDemo, sharedDemo)],
+    ["https://opensource-demo.orangehrmlive.com"],
+  );
+});
+
+test("strips secrets from the Copilot runtime environment", () => {
+  const runtimeEnvironment = createRuntimeEnvironment(
+    {
+      PATH: "path-value",
+      JIRA_API_TOKEN: "do-not-forward",
+      QA_GE2_LOGIN_ADMIN_PASSWORD: "do-not-forward",
+      COPILOT_HOME: "copilot-home",
+    },
+    "qaGe2",
+  );
+  assert.equal(runtimeEnvironment.PATH, "path-value");
+  assert.equal(runtimeEnvironment.COPILOT_HOME, "copilot-home");
+  assert.equal(runtimeEnvironment.test_env, "qaGe2");
+  assert.equal("JIRA_API_TOKEN" in runtimeEnvironment, false);
+  assert.equal("QA_GE2_LOGIN_ADMIN_PASSWORD" in runtimeEnvironment, false);
+});
+
+test("permission handler rejects shell and asks before writes and browser actions", async () => {
+  const prompts = [];
+  const permissionHandler = createPermissionHandler({
+    ask: async (prompt) => {
+      prompts.push(prompt);
+      return true;
+    },
+    allowedOrigins: new Set(["https://qa.example.test"]),
+  });
+
+  const shellResult = await permissionHandler({
+    kind: "shell",
+    fullCommandText: "whoami",
+  });
+  assert.equal(shellResult.kind, "reject");
+
+  const writeResult = await permissionHandler({
+    kind: "write",
+    fileName: path.join(repositoryRoot, "tests", "PTR-30.spec.ts"),
+    intention: "Add test coverage",
+    diff: "+test(...)",
+  });
+  assert.equal(writeResult.kind, "approve-once");
+
+  const urlResult = await permissionHandler({
+    kind: "url",
+    url: "https://qa.example.test/login",
+    intention: "Explore login",
+  });
+  assert.equal(urlResult.kind, "approve-once");
+
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /PTR-30\.spec\.ts/);
+});
+
+test("workflow stages only advance from pending to running and terminal", () => {
+  const state = createInitialState({
+    storyKey: "PTR-30",
+    environment: "qaGe2",
+    runId: "run-1",
+    targetOrigin: "https://qa.example.test",
+  });
+  updateStage(state, "analyzer", "running");
+  updateStage(state, "analyzer", "completed");
+  assert.equal(state.stages.analyzer.status, "completed");
+  assert.throws(
+    () => updateStage(state, "analyzer", "running"),
+    /Invalid workflow transition/,
+  );
+});

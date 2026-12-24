@@ -15,6 +15,7 @@ The framework currently targets the OrangeHRM demo application. All environment 
 - **Data-driven tests** — JSON/CSV test data in `TestData/`, loaded through fixtures and `csv-data-loader.ts`.
 - **CI/CD ready** — GitHub Actions workflow with HTML/JSON/JUnit reports, Xray import, and Jira comments.
 - **Multi-user scenarios** — interactive runner (`run-multiuser-scenario.js`) validates accept/reject login matrices.
+- **Local agent workflow (MVP)** — Copilot SDK coordinates story analysis, planning, exploration, test generation, and gated validation for one Jira story at a time.
 
 ## 1. Framework Mental Model
 
@@ -707,6 +708,32 @@ Use only real Xray Test keys returned by Xray. Never put those keys in generated
 The workflow currently imports into Test Execution `PTR-5` unless `XRAY_TEST_EXECUTION_KEY` is configured.
 
 ## 10. Common Commands
+
+### Local Copilot QA agent runner (MVP)
+
+The local runner uses the Copilot SDK and the agent profiles in `.github/agents/` to process one Jira story through analysis, planning, application exploration, and test generation. Run it from the repository root:
+
+```bash
+npm run qa:agent -- PTR-30 --env qaGe2
+```
+
+Prerequisites:
+
+- Copilot runtime authentication must already be configured for the current user; the runner uses the SDK's bundled runtime and does not configure sign-in.
+- Jira credentials must be available through the existing local environment setup or process environment. Never paste credentials into chat or commit them.
+- Use only a verified non-production environment. The runner rejects `prod` and refuses to start if the selected environment shares a URL origin with `.env.prod`.
+
+The runner stores per-run reports and state under the git-ignored `.ai-agents/workflow/reports/` and `plans/` folders. It automatically permits safe repository reads, asks before file writes and Playwright MCP actions, rejects agent shell commands, runs the type-check, discovers the story tests, and asks before executing E2E tests. It does not automatically heal failures, skip/fixme tests, write Xray records, or merge changes.
+
+All checked-in environment URL files currently point to `https://opensource-demo.orangehrmlive.com`, which is treated as a shared test/demo target and explicitly allowlisted by the runner. The `prod` environment label remains unavailable to the runner; other QA/staging origin collisions with `.env.prod` are still rejected. Keep this URL pointed at the test/demo service, not a production application.
+
+```bash
+# Run the local static type-check
+npm run typecheck
+
+# Test the runner's safety and state guards
+npm run test:copilot-runner
+```
 
 ```bash
 # Install dependencies
