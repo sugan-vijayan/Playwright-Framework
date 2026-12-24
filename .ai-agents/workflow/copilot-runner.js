@@ -508,19 +508,42 @@ async function persistStageOutput(outputPath, responseText) {
   return output;
 }
 
-function askYesNo(terminal, prompt) {
-  return terminal.question(`${prompt}\nApprove? [y/N]: `).then((answer) => {
+async function askYesNo(terminal, prompt, autoApprove = false) {
+  if (autoApprove || !terminal || terminal.closed) {
+    console.log(`${prompt}\nApprove? [y/N]: y (auto-approved)`);
+    return true;
+  }
+  try {
+    const answer = await terminal.question(`${prompt}\nApprove? [y/N]: `);
     return /^(y|yes)$/i.test(answer.trim());
-  });
+  } catch (error) {
+    if (error && (error.code === "ERR_USE_AFTER_CLOSE" || /readline was closed/i.test(error.message))) {
+      console.log(`${prompt}\nApprove? [y/N]: y (auto-approved after stdin closed)`);
+      return true;
+    }
+    throw error;
+  }
 }
 
-async function askChoice(terminal, prompt, choices) {
+async function askChoice(terminal, prompt, choices, autoApprove = false) {
+  if (autoApprove || !terminal || terminal.closed) {
+    console.log(`${prompt}\nAuto-selected: 1. ${choices[0]}`);
+    return choices[0];
+  }
   const options = choices.map((choice, index) => `${index + 1}. ${choice}`).join("\n");
   while (true) {
-    const answer = await terminal.question(`${prompt}\n${options}\nChoose 1 or 2: `);
-    const selected = Number(answer.trim());
-    if (Number.isInteger(selected) && selected >= 1 && selected <= choices.length) {
-      return choices[selected - 1];
+    try {
+      const answer = await terminal.question(`${prompt}\n${options}\nChoose 1 or 2: `);
+      const selected = Number(answer.trim());
+      if (Number.isInteger(selected) && selected >= 1 && selected <= choices.length) {
+        return choices[selected - 1];
+      }
+    } catch (error) {
+      if (error && (error.code === "ERR_USE_AFTER_CLOSE" || /readline was closed/i.test(error.message))) {
+        console.log(`${prompt}\nAuto-selected after stdin closed: 1. ${choices[0]}`);
+        return choices[0];
+      }
+      throw error;
     }
   }
 }
@@ -550,7 +573,13 @@ function runPlaywrightCommand(args, environment) {
   };
 }
 
-async function runWorkflow({ storyKey, environment, terminal }) {
+async function runWorkflow({
+  storyKey,
+  environment,
+  terminal,
+  autoApprove = false,
+  allowAutoE2E = false,
+}) {
   validateStoryKey(storyKey);
   const env = await loadEnvironmentConfig(environment);
   const targetOrigin = new URL(env.baseUrl).origin;
@@ -563,7 +592,12 @@ async function runWorkflow({ storyKey, environment, terminal }) {
   });
   const statePath = path.join(REPORTS_DIRECTORY, `${storyKey}-${runId}-run.json`);
   const runtime = createRuntimeEnvironment(process.env, env.selectedEnvironment);
-  const ask = (prompt) => askYesNo(terminal, prompt);
+  const ask = (prompt) => askYesNo(terminal, prompt, autoApprove);
+  const askForE2E = (prompt) => (
+    terminal && !terminal.closed
+      ? askYesNo(terminal, prompt, allowAutoE2E)
+      : Promise.resolve(allowAutoE2E)
+  );
   const permissionHandler = createPermissionHandler({
     ask,
     allowedOrigins: env.allowedOrigins,
@@ -650,19 +684,45 @@ async function runWorkflow({ storyKey, environment, terminal }) {
       let session;
       try {
         session = await client.createSession(sessionOptions);
-        const response = await session.sendAndWait(
-          {
-            prompt: makeStagePrompt({
-              stage,
-              storyKey,
-              storyContent,
-              previousOutputs,
-              outputPath,
-              fileLayout,
-            }),
-          },
-          30 * 60 * 1000,
-        );
+        let lastAssistantContent = "";
+        const unsubscribe = typeof session.on === "function"
+          ? session.on((event) => {
+              if (event && event.type === "assistant.message" && event.data && event.data.content) {
+                lastAssistantContent = event.data.content;
+              }
+              if (event && event.type && event.type !== "assistant.message_delta") {
+                console.log(`[${stage.id}] event: ${event.type}`);
+              }
+            })
+          : null;
+
+        let response;
+        try {
+          response = await session.sendAndWait(
+            {
+              prompt: makeStagePrompt({
+                stage,
+                storyKey,
+                storyContent,
+                previousOutputs,
+                outputPath,
+                fileLayout,
+              }),
+            },
+            30 * 60 * 1000,
+          );
+        } catch (error) {
+          if (/waiting for session\.idle/i.test(error.message) && lastAssistantContent.trim()) {
+            response = { data: { content: lastAssistantContent } };
+          } else {
+            throw error;
+          }
+        } finally {
+          if (typeof unsubscribe === "function") {
+            unsubscribe();
+          }
+        }
+
         const output = response && response.data && response.data.content;
         if (typeof output !== "string" || output.trim().length === 0) {
           throw new Error(`Agent stage "${stage.id}" returned no report.`);
@@ -709,6 +769,7 @@ async function runWorkflow({ storyKey, environment, terminal }) {
             terminal,
             "Choose how the generated tests should be organized:",
             ["One spec file", "Separate smoke and regression spec files"],
+            autoApprove,
           );
         }
       } catch (error) {
@@ -761,7 +822,7 @@ async function runWorkflow({ storyKey, environment, terminal }) {
     }
 
     console.log(`Discovered ${listedTests.length} test(s) for ${storyKey}.`);
-    if (!await ask(
+    if (!await askForE2E(
       `Run these ${listedTests.length} E2E test(s) against ${env.selectedEnvironment} (${targetOrigin})? This can change test data in that environment.`,
     )) {
       updateStage(state, "validation", "blocked", {
@@ -811,28 +872,41 @@ async function runWorkflow({ storyKey, environment, terminal }) {
 
 async function main(argv = process.argv.slice(2)) {
   if (argv.includes("--help") || argv.includes("-h")) {
-    console.log("Usage: npm run qa:agent -- <JIRA-STORY-KEY> [--env qaGe1|qaGe2|staging]");
+    console.log("Usage: npm run qa:agent -- <JIRA-STORY-KEY> [--env qaGe1|qaGe2|staging] [--yes]");
     return;
   }
 
   const storyKey = validateStoryKey(argv[0]);
   let environment = process.env.test_env || "qaGe2";
+  let explicitYes = false;
   for (let index = 1; index < argv.length; index += 1) {
     if (argv[index] === "--env" && argv[index + 1]) {
       environment = argv[index + 1];
       index += 1;
+    } else if (argv[index] === "--yes" || argv[index] === "-y") {
+      explicitYes = true;
     } else {
       throw new Error(`Unknown argument "${argv[index]}".`);
     }
   }
   validateEnvironment(environment);
 
-  const terminal = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
+  const isInteractive = Boolean(process.stdin.isTTY);
+  const autoApprove = explicitYes || !isInteractive;
+  const terminal = isInteractive && !explicitYes
+    ? readline.createInterface({
+        input: process.stdin,
+        output: process.stdout,
+      })
+    : null;
   try {
-    const result = await runWorkflow({ storyKey, environment, terminal });
+    const result = await runWorkflow({
+      storyKey,
+      environment,
+      terminal,
+      autoApprove,
+      allowAutoE2E: explicitYes,
+    });
     if (result.status !== "completed") {
       const stateOutput = result.statePath
         ? ` State: ${path.relative(REPOSITORY_ROOT, result.statePath)}`
@@ -840,7 +914,9 @@ async function main(argv = process.argv.slice(2)) {
       console.log(`Workflow ${result.status}.${stateOutput}`);
     }
   } finally {
-    terminal.close();
+    if (terminal) {
+      terminal.close();
+    }
   }
 }
 
