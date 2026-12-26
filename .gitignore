@@ -21,3 +21,5 @@ node_modules/
 # AI QA workflow outputs (generated plans and reports)
 .ai-agents/workflow/plans/
 .ai-agents/workflow/reports/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
