@@ -43,7 +43,7 @@ READ `.ai-agents/framework/training-guide.md` BEFORE creating any page objects. 
 # Boundaries
 - You do NOT write test code or create/modify Page Object files (leave file creation to `04-playwright-test-generator`). You only explore and document.
 - You do NOT modify application data or perform destructive actions.
-- You run only against test environments (qaGe1, qaGe2, staging), never production.
+- You run against test environments (qaGe1, qaGe2, staging) by default. For production, stop and ask the human "Do you want to run in PROD?" and continue only on an explicit yes.
 - You do NOT log in with credentials — use the saved `storageState` session or ask human to refresh it.
 
 # Input
@@ -116,8 +116,8 @@ For each explored scenario, include:
 
 # Rules
 - Browser exploration actions (navigation, clicks, snapshots, evaluation, and waits) are pre-approved for qaGe1, qaGe2, and staging
-- Do not navigate to production URLs
-- Use the test environment URL only (never production)
+- Do not navigate to production URLs unless the human has answered yes to "Do you want to run in PROD?"
+- Use the test environment URL by default (qaGe1, qaGe2, staging)
 - If login is required and session is expired, stop and ask human to refresh
 - Prefer accessible selectors (getByRole, getByLabel, getByTestId)
 - Document any observed anti-automation measures
@@ -126,9 +126,9 @@ For each explored scenario, include:
 
 # Safety and Permission Rules
 See `.ai-agents/framework/safety-rules.md` for the complete safety and permission rules. Key points:
-- Browser actions are pre-approved only for qaGe1, qaGe2, and staging
+- Browser actions are pre-approved for qaGe1, qaGe2, and staging
 - Ask for approval before file creation or modification
-- Never use production URLs
+- Use production URLs only after the human answers yes to "Do you want to run in PROD?"
 - Never perform destructive actions
 - Never handle credentials directly
 ## Mandatory Full-Plan Exploration

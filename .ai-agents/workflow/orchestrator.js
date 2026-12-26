@@ -123,7 +123,7 @@ async function main() {
   if (environment === 'prod') {
     logWarning('⚠️  You selected PROD environment.');
     logWarning('This will run tests against production.');
-    const prodConfirm = await question('Are you absolutely sure? (yes/no): ');
+    const prodConfirm = await question('Do you want to run in PROD? (yes/no): ');
     if (prodConfirm.toLowerCase() !== 'yes') {
       logWarning('Workflow cancelled. Please select a test environment.');
       process.exit(0);
