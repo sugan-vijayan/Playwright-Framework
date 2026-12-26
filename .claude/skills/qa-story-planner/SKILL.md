@@ -1,6 +1,6 @@
 ---
 name: qa-story-planner
-description: Stage 1 of the QA workflow. Reads a Jira story, analyses gaps, writes the analyzer report and the test plan, then runs the read-only Xray coverage review. Use with a story key, for example /qa-story-planner PTR-30 qaGe2.
+description: Stage 1 of the QA workflow. Requires the fetched Jira story file (reports/<KEY>-jira-story.md). Writes the analyzer report and the approved test plan (plans/<KEY>-plan.md), and records progress in the story status file. Use with a story key, for example /qa-story-planner PTR-30 qaGe2.
 disable-model-invocation: true
 argument-hint: "<STORY-KEY> [qaGe1|qaGe2|staging]"
 ---
@@ -34,5 +34,10 @@ Follow the rules in `.ai-agents/framework/safety-rules.md` and `.ai-agents/frame
 - Never ask for or repeat credentials or tokens.
 - Stop and report when the plan file is missing, not ready to hand off, or contains unresolved gaps.
 
+## Status file
+- Path: `.ai-agents/workflow/reports/<KEY>-status.md`. Create it if missing, otherwise append.
+- Add one line per event with the date, for example: `- stage 1: analyzer report saved`, `- stage 1: plan approved`, `- stage 1: coverage reviewed`.
+- Ask before writing the status file, like any other file.
+
 ## Next
-Run `/qa-app-explorer` (subagent) with the plan path, then `/qa-spec-generator`.
+Tell the human to run the coverage step (`npm run jira:coverage -- <KEY>`) if it is not done, then ask Claude to use the `qa-app-explorer` subagent on the plan path. Do not run it from this skill. The explorer is a subagent, not a skill.

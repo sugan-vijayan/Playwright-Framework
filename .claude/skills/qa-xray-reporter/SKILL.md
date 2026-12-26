@@ -1,6 +1,6 @@
 ---
 name: qa-xray-reporter
-description: Stage 4 of the QA workflow. Checks that every test has an Xray key and that the mapping is complete, then prepares the Xray step. Runs only after a green test run. Use as /qa-xray-reporter PTR-30.
+description: Stage 4 of the QA workflow. Requires a green stage 3 result in the status file (stage 3 all passed). Checks that every test has an Xray key and that the mapping is complete, then prepares the Xray step. Use as /qa-xray-reporter PTR-30.
 disable-model-invocation: true
 argument-hint: "<STORY-KEY>"
 ---
@@ -9,8 +9,10 @@ argument-hint: "<STORY-KEY>"
 
 Follow `.ai-agents/framework/safety-rules.md`. Read `.ai-agents/workflow/prompts/06-xray-integration.md` before starting.
 
-## Precondition
-- The last test run for the story is green. If any test failed, stop and go back to `/qa-spec-generator`.
+## Preconditions (check first, stop if not met)
+- `reports/<KEY>-status.md` must show `stage 3: all passed`. If it shows failures, or no stage 3 line exists, stop and say: "Run `/qa-spec-generator <KEY> <env>` first, and make sure every test passes."
+- `plans/<KEY>-plan.md` and `reports/<KEY>-xray-coverage.md` must exist.
+- After the report is saved, append `- stage 4: xray report saved (<date>)` to the status file. Ask before writing.
 
 ## Steps (approval at every gate)
 1. **Check the mapping.** Every scenario in `plans/<KEY>-plan.md` must have a key in `.ai-agents/workflow/xray-test-mappings.json`. Every JUnit testcase must resolve to a key, or nothing uploads. Report any missing key and stop.

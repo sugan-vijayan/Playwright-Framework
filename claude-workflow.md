@@ -117,6 +117,25 @@ Rule of thumb: if the line starts with `npm run` or `git`, it goes in the termin
 - Open the git diff and read every change.
 - Commit and push yourself. Claude never commits, pushes or creates branches.
 
+## Status file and stage checks (how the stages connect)
+
+- Each story has one status file: `.ai-agents/workflow/reports/PTR-30-status.md`. Each stage adds one line to it after it finishes.
+- Each stage checks its inputs first and stops with a message if one is missing. It never guesses.
+
+| Stage | Needs before it runs | Adds to status file |
+|---|---|---|
+| Phase A: fetch story | nothing | (story file only) |
+| Stage 1: `/qa-story-planner` | story file | `stage 1: plan approved` |
+| Coverage: `npm run jira:coverage` | `plans/PTR-30-plan.md` | (coverage report only) |
+| Stage 2: `qa-app-explorer` | `plans/PTR-30-plan.md` | `stage 2: explorer report saved` |
+| Stage 3: `/qa-spec-generator` | plan + explorer report | `stage 3: <n> passed, <n> failed` |
+| Stage 3 fix: `qa-test-healer` | failing tests from stage 3 | `stage 3 fix: ...` |
+| Stage 4: `/qa-xray-reporter` | `stage 3: all passed` in status file | `stage 4: xray report saved` |
+
+- If a stage stops with "Run X first", run that step, then come back.
+- Only `stage 3: all passed` unlocks Xray. A failed run does not.
+- Every file change still needs your approval. The status file is no exception.
+
 ## Golden rules for a beginner
 
 - Claude asks before every file change and every command. Read the question before you answer.
