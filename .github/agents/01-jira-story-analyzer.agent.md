@@ -1,5 +1,5 @@
 ---
-name: jira-story-analyzer
+name: 01_git_agent_story-analyzer
 description: Use this agent to fetch and analyze Jira user stories before test planning. It identifies gaps, ambiguities, and questions in acceptance criteria.
 tools:
 - read

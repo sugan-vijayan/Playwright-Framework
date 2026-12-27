@@ -1,5 +1,5 @@
 ---
-name: qa-reviewer
+name: 07_git_agent_qa-reviewer
 description: Read-only strict QA reviewer. Checks a test plan or generated Playwright specs against the framework rules, test strategy, safety rules and training guide. Reports findings only and never edits files.
 tools:
   - read

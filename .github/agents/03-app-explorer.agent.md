@@ -1,5 +1,5 @@
 ---
-name: app-explorer
+name: 03_git_agent_app-explorer
 description: Use this agent to explore the application using Playwright MCP tools, identifying page elements, navigation flows, and interaction patterns for test generation.
 tools:
   - search

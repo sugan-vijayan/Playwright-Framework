@@ -1,5 +1,5 @@
 ---
-name: playwright-test-planner
+name: 02_git_agent_playwright-test-planner
 description: Use this agent when you need to create comprehensive test plan for a web application or website
 tools:
   - read

@@ -1,5 +1,5 @@
 ---
-name: xray-integration
+name: 06_git_agent_xray-integration
 description: Use this agent to create test cases in Xray via API and link them to Jira stories. Handles test case creation, linking, and tagging.
 tools:
 - search

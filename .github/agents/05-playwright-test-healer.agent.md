@@ -1,5 +1,5 @@
 ---
-name: playwright-test-healer
+name: 05_git_agent_playwright-test-healer
 description: Use this agent when you need to debug and fix failing Playwright tests
 tools:
   - read

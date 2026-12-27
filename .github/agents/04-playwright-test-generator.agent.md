@@ -1,5 +1,5 @@
 ---
-name: playwright-test-generator
+name: 04_git_agent_playwright-test-generator
 description: 'Use this agent when you need to create automated browser tests using Playwright from an approved test plan and exploration report.'
 tools:
   - read
