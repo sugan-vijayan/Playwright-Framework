@@ -6,6 +6,7 @@ tools:
   - search
   - edit
   - playwright-test/browser_console_messages
+  - playwright-test/browser_navigate
   - playwright-test/browser_evaluate
   - playwright-test/browser_generate_locator
   - playwright-test/browser_network_request
@@ -64,6 +65,12 @@ Key principles:
   of the expected behavior.
 - Never wait for networkidle or use other discouraged or deprecated apis
 - Keep locators inside Page Objects (`pages/*.ts`) and avoid XPath.
+- Use Playwright MCP to navigate to the failing page and inspect what is rendered before changing code.
+- Diagnose the root cause before editing. Do not blindly retry. Never guess selectors.
+- Never change an expected value (number, text, date or any other assertion value) to match what the UI shows. If expected and actual differ, report both and classify it as a possible application bug.
+- Before any assertion or expected-value change, ask the human to confirm it, even if they approved an earlier fix in the same run.
+- Show each fix as a diff and wait for approval before editing. After approval, repeat until the test passes in a real browser.
+- When it passes, summarise what is tested, which business rules are covered, and any missing `data-testid` attributes.
 
 # Safety and Permission Rules
 

@@ -1,5 +1,9 @@
 # Framework Rules for AI QA Agents
 
+Read these with this file:
+- `.ai-agents/framework/test-strategy.md`: portable strategy, the same for every project.
+- `.ai-agents/project-profile.md`: this project's environments, paths, Playwright projects, tags and key. Use the profile for any project-specific value. Do not hardcode it.
+
 ## Stack and Structure
 - TypeScript with Playwright Test
 - tests/ for specs, pages/ for Page Objects, fixtures/ for fixtures
@@ -24,7 +28,7 @@
 - Each test is independent and does not rely on another test's data or order
 - Test names follow: "should <behavior> when <condition>"
 - Each test maps to a scenario ID from the approved test plan
-- Planned scenario test titles use the Jira story key and scenario ID: "<STORY_KEY> [Scenario <ID>] - description". Keep Xray Test keys in `.ai-agents/workflow/xray-test-mappings.json`, not in titles.
+- Planned scenario test titles use the Jira story key and scenario ID: "<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>" (the only accepted format; see `training-guide.md`). Keep Xray Test keys in `.ai-agents/workflow/xray-test-mappings.json`, not in titles.
 - Use tags: @smoke for happy path and critical negative scenarios, @regression for others
 
 ## Data and Security
@@ -37,8 +41,15 @@
 
 ## Healing and Changes
 - Never weaken an assertion to make a test pass
+- Never change an expected value (number, text, date or any other assertion value) to match what the UI shows. If expected and actual differ, report both and classify it as a possible application bug.
+- Before any assertion or expected-value change, ask the human to confirm it, even if they approved an earlier fix in the same run.
+- Diagnose the root cause before changing code (selector, network, timing, environment, data, or application bug). Do not blindly retry.
+- Never guess selectors. Verify them with Playwright MCP (browser_generate_locator, browser_snapshot) or the page source.
+- Use Playwright MCP to navigate to the failing page and inspect what is actually rendered.
+- Every fix needs human confirmation before it is applied. Show the diff first. Approval covers only the fix shown; ask again for each next fix. A test is not done when it is only written; it is done when it passes in a real browser.
 - Any test.skip or test.fixme needs a comment explaining actual vs expected behavior
 - Explain every change in one sentence
+- When a test passes, summarise: what is tested, which business rules are covered, and any missing data-testid attributes
 
 ## Jira/Xray Integration
 - Test cases in Xray must be created before importing results

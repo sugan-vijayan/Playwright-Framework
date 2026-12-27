@@ -50,8 +50,12 @@ Rule of thumb: if the line starts with `npm run` or `git`, it goes in the termin
 - `/qa-xray-reporter`: stage 4. Checks Xray keys and prepares the Xray step.
 - `qa-app-explorer` (subagent): stage 2. Browses the test site and records the selectors and states.
 - `qa-test-healer` (subagent): only runs when a test fails.
+- `qa-reviewer` (subagent): read-only strict review. Runs automatically at two gates (the plan, and the specs). It checks the output against the framework rules, the test strategy, the safety rules and the training guide, then gives you a report in chat. It never edits files. You decide what to fix.
 - `npm run qa:workflow`: fetches the Jira story into a file. Run it in your own terminal.
 - `npm run jira:coverage -- <KEY>`: compares the plan with the existing Xray tests. Read-only.
+- `.ai-agents/framework/test-strategy.md`: the portable test strategy (same for every project). Read by the skills and healer.
+- `.ai-agents/project-profile.md`: this project's environments, paths, Playwright projects, tags and Jira key. The only file to change when you switch projects.
+- `.ai-agents/framework/safety-rules.md`: the approval and safety rules all agents follow.
 
 ## Step 2: Fetch the Jira story
 
@@ -70,7 +74,8 @@ Rule of thumb: if the line starts with `npm run` or `git`, it goes in the termin
 - Claude asks before saving the analyzer report. Approve it.
 - Output: `.ai-agents/workflow/reports/PTR-30-analyzer.md`.
 - Claude writes the test plan and asks before saving. Review the scenarios, tags (`@smoke` or `@regression`) and IDs (`1.1`, `1.2`, and so on). Approve it.
-- Output: `.ai-agents/workflow/plans/PTR-30-plan.md`. This is the approved plan.
+- Output: `.ai-agents/workflow/plans/PTR-30-plan.md`.
+- **Plan review (automatic):** Claude runs `qa-reviewer` on the plan and shows its report: a verdict, a checks table, findings (blocker, major, minor) with the rule each one breaks, and questions for you. Claude does not change the plan on its own. Tell it which findings to fix, and approve each change. Then approve the plan.
 
 ## Step 4: Check for duplicates in Xray (still stage 1)
 
@@ -84,7 +89,7 @@ Rule of thumb: if the line starts with `npm run` or `git`, it goes in the termin
 - In Claude Code, ask: "Use the qa-app-explorer subagent on `plans/PTR-30-plan.md` for qaGe2."
 - It browses the test site and does not change any data.
 - It may ask you to refresh your login session if it has expired. Do that yourself, outside the chat.
-- Output: `.ai-agents/workflow/reports/PTR-30-explorer.md`. Check the locators and open questions in it.
+- Output: `.ai-agents/workflow/reports/PTR-30-exploration.md`. Check the locators and open questions in it.
 
 ## Step 6: Generate and run the tests (stage 3)
 
@@ -92,16 +97,42 @@ Rule of thumb: if the line starts with `npm run` or `git`, it goes in the termin
 - Choose the spec layout: one file for the story (the default), or one file per scenario group.
 - Claude lists the files it will create or change. Approve the list.
 - Claude shows the `playwright.config.ts` change for the new spec. Approve it.
+- **Spec review (automatic):** after the specs are written, Claude runs `qa-reviewer` on the specs and shows the report. Nothing is fixed and no test runs until you give permission. Tell it which findings to fix, and approve each change.
 - Claude runs the tests and reports the counts. Some tests may skip based on the data in qaGe2. That is expected.
-- Output: spec files in `tests/`, plus the pass and fail summary.
+- Claude asks you to choose the run scope: a specific story (for example `PTR-30`), a specific test (one scenario ID), smoke, or regression. Claude does not choose for you. Approve the command it shows.
+- Claude runs the scope headless. A spec is not done when it is only written.
+- If everything passes, Claude asks whether you want one headed round on the same scope (you can watch the browser). This is optional. If you say no, it skips to the summary. If you say yes, approve the headed command, and that round must also pass.
+- Output: spec files in `tests/`, plus the pass and fail summary for both rounds.
+- Project values such as the run command and project name come from `.ai-agents/project-profile.md`. The rules come from `.ai-agents/framework/test-strategy.md`.
+
+### How to run the headed round (optional)
+
+Headed means the browser opens on screen so you can watch the test run. It is optional.
+
+1. Wait for Claude to report a full headless pass.
+2. Claude asks: "Run one headed round on the same scope?" Answer `yes` to run it, or `no` to skip to the summary.
+3. If you answer `yes`, Claude shows the command first. It looks like this (the scope part matches what you picked in Step 6):
+   - Story: `npx playwright test --project=chromium-authenticated -g "PTR-30" --headed`
+   - Smoke: `npx playwright test --grep @smoke --headed`
+   - Regression: `npx playwright test --grep @regression --headed`
+   - One test: `npx playwright test --project=chromium-authenticated -g "PTR-30 \[Scenario 1.2\]" --headed`
+4. Approve the command. Claude runs it, and you can watch the browser.
+5. If the headed round fails, Claude follows the same healer steps as Step 7. It does not skip to the summary.
+
+You can also run the same command yourself in the terminal, after setting the environment (PowerShell: `$env:test_env='qaGe2'`). Claude does not need to be involved for this.
 
 ## Step 7: Fix failures only if needed (healer)
 
 - If everything passed, skip this step.
-- If a test failed, Claude calls `qa-test-healer`. It proposes a fix for each failing test.
-- Read the diff. Approve it only if the fix is in the test code and does not weaken an assertion.
+- If a test failed, Claude calls `qa-test-healer` on the failing tests only.
+- The healer reads the error first (timeout, element not found, assertion mismatch, network, or slowness), then opens the failing page with Playwright MCP and inspects what is rendered. It does not guess selectors.
+- It diagnoses the root cause before changing anything. It does not retry blindly.
+- For each fix it shows a diff and waits for your confirmation. Approve only the fix shown. You will be asked again for each next fix.
+- **Expected values:** the healer never changes an expected value (number, text, date or any other value) to match what the UI shows. If expected and actual differ, it reports both and treats it as a possible application bug. Any assertion change needs your confirmation, even if you approved an earlier fix in the same run.
+- Keep going, one confirmed fix at a time, until the test passes in a real browser.
+- When it passes, the healer summarises what is tested, which business rules are covered, and any missing `data-testid` attributes.
 - If the healer says the app has a bug, report it. Do not change the test to match the bug.
-- Output: the fixed spec and a re-run result.
+- Output: the fixed spec, a re-run result and the summary.
 
 ## Step 8: Prepare the Xray step (stage 4)
 
@@ -147,5 +178,6 @@ Rule of thumb: if the line starts with `npm run` or `git`, it goes in the termin
 ## Known limits
 
 - The new `/qa-` skills are written but not yet tested end to end. Expect to fix small issues on the first real story.
-- The Copilot agents in `.github/agents/` are the older six-stage version. They don't include the new skills.
+- The review gates are wired on both sides: the plan gate (`02-playwright-test-planner.agent.md` and `02-test-planner.md`) and the spec gate (`04-playwright-test-generator.agent.md` and `04-test-generator.md`).
+- The Copilot agents in `.github/agents/` are the older six-stage version. They don't include the new skills. The Copilot healer has the same expected-value and approval rules as the Claude healer, but the Copilot agents and orchestrator prompts do not yet read `project-profile.md`.
 - The Xray upload has failed before. Don't trust a green Xray step until you've checked the mapping and the report yourself.

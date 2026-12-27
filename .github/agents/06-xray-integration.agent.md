@@ -116,7 +116,7 @@ Only when the human explicitly requests a separate Test Execution, create one to
 ```
 
 - Preserve mappings for other stories when updating the file. Do not invent keys or replace an existing mapping without review and approval.
-- Keep each Playwright title as `<STORY_KEY> [Scenario <ID>] - <scenario name>`; do not put Xray keys in titles or change test code for key assignment.
+- Keep each Playwright title as `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`; do not put Xray keys in titles or change test code for key assignment.
 - Ensure every generated scenario being reported as automated has one unambiguous mapping. If the mapping or scenario ID is missing or ambiguous, stop and report it.
 
 ## 4. Update the reviewed mapping

@@ -41,6 +41,11 @@ Check for:
 - Ensure no other tests are broken by the change
 
 ## Rules
+- Never change an expected value (number, text, date or any other assertion value) to match what the UI shows. If expected and actual differ, report both and classify it as a possible application bug.
+- Before any assertion or expected-value change, ask the human to confirm it, even if they approved an earlier fix in the same run.
+- Use Playwright MCP to navigate to the failing page and inspect what is rendered. Never guess selectors.
+- Show each fix as a diff and wait for human approval before editing.
+- A test is done only when it passes in a real browser. When it passes, summarise what is tested, which business rules are covered, and any missing data-testid attributes.
 - Fix one error at a time and retest
 - Never use waitForTimeout or networkidle
 - Prefer robust, maintainable solutions over quick hacks

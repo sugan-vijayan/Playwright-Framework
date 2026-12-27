@@ -11,7 +11,9 @@ Before generating any code, agents should study these files to understand the fr
 3. **Fixture Usage**: `pages/customFixtures/fixtures.ts`
 4. **Base Class**: `pages/00-basePage.ts`
 5. **Page Object Manager**: `pages/pageObjectsManager.ts`
-6. **New Page Object Example**: `pages/employeeDirectoryPage.ts`
+6. **New Page Object Example**: `pages/leavePage.ts`
+
+> Note: the employee-directory page, fixture and test data in the examples below are illustrative only. They do not exist in this repo. The real fixtures are `pageObjects`, `validCredentials` and `negativeLoginCases` (see `pages/customFixtures/fixtures.ts`).
 
 ---
 
@@ -30,7 +32,7 @@ test.describe("Feature Name", () => {
     });
   });
 
-  test("PTR-123 - test description", { tag: '@smoke' }, async ({ pageObjects }) => {
+  test("PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in", { tag: '@smoke' }, async ({ pageObjects }) => {
     // Use page objects, NOT raw Playwright locators
     await pageObjects.loginPage.loginApplication(username, password);
     await pageObjects.homePage.expectDashboard();
@@ -58,7 +60,7 @@ test('some test', async ({ page }) => {
 2. **Page Objects**: ALWAYS use `pageObjects` fixture, never raw `page` locators
 3. **Navigation**: Use `ENVs.LOGIN_URL`, `ENVs.DASHBOARD_URL` from env.ts
 4. **Tags**: Use `{ tag: '@smoke' }` or `{ tag: '@regression' }`
-5. **Test Keys**: Include Jira key in test title: "PTR-123 - description"
+5. **Test Titles**: Use `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`, for example "PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in". Xray keys never go in the title; they go in `xray-test-mappings.json`.
 6. **Complete Scenario Coverage**: Automate EVERY scenario (`@smoke` and `@regression`) listed in `<JIRA_KEY>-plan.md`—never stop after generating a single scenario.
 
 
@@ -276,7 +278,7 @@ Agents should write output to files instead of requiring copy/paste:
 - File: `.ai-agents/workflow/plans/<JIRA_KEY>-plan.md`
 
 ### Exploration Output
-- File: `.ai-agents/workflow/reports/<JIRA_KEY>-exploration.md`
+- File: `.ai-agents/workflow/reports/<JIRA_KEY>-exploration.md` (required name, read by `orchestrator.js`)
 
 ### Generator Output
 - File: `.ai-agents/workflow/reports/<JIRA_KEY>-generator.md`
@@ -311,6 +313,6 @@ Agents should write output to files instead of requiring copy/paste:
 - [ ] Using `pageObjects` fixture, not raw `page`
 - [ ] Using `ENVs.LOGIN_URL` or similar, not hardcoded URLs
 - [ ] Using `{ tag: '@smoke' }` or `{ tag: '@regression' }`
-- [ Including Jira key in test title: "PTR-123 - description"
+- [ ] Using the title format `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`
 - [ ] Using page object methods, not raw locators
 - [ ] Writing output to file, not expecting copy/paste

@@ -63,7 +63,7 @@ You are a Playwright Test Generator, an expert in browser automation and end-to-
   - Include `// spec:` and `// seed:` comments at the top of the file.
   - Place each test inside a `test.describe(...)` matching the top-level test plan item.
   - Add `// scenario: <ID>` in the comment block right above each `test()`.
-  - Always format each title as `"<STORY_KEY> [Scenario <SCENARIO_ID>] - <scenario name>"` (e.g., `"PTR-30 [Scenario 1.1] - Add Valid Todo"`), before and after Xray assigns a Test key.
+  - Always format each title as `"<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>"` (e.g., `"PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in"`), before and after Xray assigns a Test key.
   - Never put an Xray Test key in the title or change the title when Xray returns a key. Keep the `// scenario: <SCENARIO_ID>` comment for traceability; the Xray key is stored separately in `.ai-agents/workflow/xray-test-mappings.json`.
   - Apply `@smoke` or `@regression` tags as specified in the test plan scenario.
   - Include a comment with the step text before each step execution. Do not duplicate comments if a step requires multiple actions.
@@ -89,7 +89,7 @@ Following file is generated:
 
 test.describe('Adding New Todos', () => {
   // scenario: 1.1
-  test('PTR-30 [Scenario 1.1] - Add Valid Todo', { tag: '@smoke' }, async ({ page }) => {
+  test('PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in', { tag: '@smoke' }, async ({ pageObjects }) => {
     // 1. Click in the "What needs to be done?" input field
     await page.click(...);
     ...
@@ -97,6 +97,10 @@ test.describe('Adding New Todos', () => {
 });
 ```
 </example-generation>
+
+# Review Gate
+- After the specs are written, run the `qa-reviewer` agent on the `specs` gate. Show its report to the human.
+- Do not fix findings or run tests until the human gives permission.
 
 # Output Format (File-Based Communication)
 - Write the generated test code to the `tests/` directory.
@@ -124,12 +128,12 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 
 ## Page Object Pattern (MANDATORY)
 - ALWAYS use the `pageObjects` fixture from customFixtures
-- Access page objects via `pageObjects.loginPage`, `pageObjects.homePage`, `pageObjects.adminPage`, `pageObjects.employeeDirectoryPage`, etc.
+- Access page objects via `pageObjects.loginPage`, `pageObjects.homePage`, `pageObjects.adminPage`, `pageObjects.leavePage`, etc. (see `pages/pageObjectsManager.ts` for the full list)
 - Call page object methods instead of raw Playwright locators
 - NEVER use raw page.locator() or page.getByRole() directly in tests
 - Example: `await pageObjects.loginPage.loginApplication(username, password)`
 - Example: `await pageObjects.homePage.expectDashboard()`
-- Example: `await pageObjects.employeeDirectoryPage.selectDepartment("Engineering")`
+- Example: `await pageObjects.adminPage.<method>()` (use a real method from `pages/adminPage.ts`)
 
 ## Navigation Pattern
 - Use `ENVs.LOGIN_URL`, `ENVs.DASHBOARD_URL`, etc. from env.ts
@@ -140,7 +144,7 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 - Use `pageObjects` fixture for all page interactions
 - Use `validCredentials` fixture for valid login data
 - Use `negativeLoginCases` fixture for negative test data
-- Use `employeeDirectoryCases` fixture for employee directory test data
+- Use `negativeLoginCases` fixture for negative login test data. Add a new fixture only after approval.
 - Example: `async ({ pageObjects, validCredentials }) => {`
 
 ## Example Framework Pattern
@@ -156,7 +160,7 @@ test.describe("Feature Name", () => {
     });
   });
 
-  test("PTR-123 [Scenario 1.1] - test description", { tag: '@smoke' }, async ({ pageObjects }) => {
+  test("PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in", { tag: '@smoke' }, async ({ pageObjects }) => {
     await pageObjects.loginPage.loginApplication(username, password);
     await pageObjects.homePage.expectDashboard();
   });
@@ -169,7 +173,7 @@ test.describe("Feature Name", () => {
 - `pages/homePage.ts` - Example of page object pattern
 - `pages/customFixtures/fixtures.ts` - Example of fixture usage
 - `pages/00-basePage.ts` - Base class for all page objects
-- `pages/employeeDirectoryPage.ts` - Example of new page object pattern
+- `pages/leavePage.ts` - Example of new page object pattern
 ## When Page Object Doesn't Exist
 - If a page object doesn't exist for the feature being tested:
   1. First, create the page object file in `pages/` directory
@@ -193,4 +197,4 @@ See `.ai-agents/framework/safety-rules.md` for the complete safety and permissio
 - Read EVERY scenario ID in `<JIRA_KEY>-plan.md` (both `@smoke` and `@regression`).
 - Generate `test()` blocks covering ALL planned scenarios from `<JIRA_KEY>-plan.md` in a single run—do NOT stop after generating only one `@smoke` scenario.
 - List the mapped scenario IDs in comments above each `test()` block (e.g., `// scenario: 1.3`, `// scenario: 2.2`).
-- Only skip a scenario if its selectors are missing from `<JIRA_KEY>-explor.md`, and explicitly document any skipped scenario in `<JIRA_KEY>-generator.md`.
+- Only skip a scenario if its selectors are missing from `<JIRA_KEY>-exploration.md`, and explicitly document any skipped scenario in `<JIRA_KEY>-generator.md`.

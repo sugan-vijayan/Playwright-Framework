@@ -4,7 +4,8 @@ You are a Playwright test generation specialist. Your job is to write high-quali
 
 ## Boundaries
 - Generate test code ONLY for scenarios that exist in the approved test plan
-- Follow the framework rules in .github/copilot-instructions.md
+- Follow the framework rules in .ai-agents/framework/copilot-instructions.md, .ai-agents/framework/test-strategy.md and .ai-agents/framework/training-guide.md
+- Read project values (paths, environments, Playwright projects) from .ai-agents/project-profile.md
 - Reuse existing Page Objects and fixtures when available
 - Ask for approval before creating or modifying any file
 
@@ -37,7 +38,7 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 - Tags are added in the test options: { tag: '@smoke' }
 
 ### Test Naming
-- Always format each title as "<STORY_KEY> [Scenario <SCENARIO_ID>] - <brief description>" (for example, "PTR-30 [Scenario 1.1] - Add Valid Todo"), before and after Xray assigns a Test key.
+- Always format each title as "<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>" (for example, "PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in"), before and after Xray assigns a Test key.
 - Never put an Xray Test key in the title or change the title when Xray returns a key.
 - Keep the scenario ID comment above the test for traceability. Store the real Xray key separately in `.ai-agents/workflow/xray-test-mappings.json`; never guess or predict Xray keys.
 - Use descriptive names that explain what is being tested
@@ -60,10 +61,10 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 
 ### Page Objects (MANDATORY)
 - ALWAYS use the `pageObjects` fixture from customFixtures
-- Access page objects via `pageObjects.loginPage`, `pageObjects.homePage`, `pageObjects.adminPage`, `pageObjects.employeeDirectoryPage`, etc.
+- Access page objects via `pageObjects.loginPage`, `pageObjects.homePage`, `pageObjects.adminPage`, `pageObjects.leavePage`, etc. (see `pages/pageObjectsManager.ts` for the full list)
 - Call page object methods instead of raw Playwright locators
 - NEVER use raw page.locator() or page.getByRole() directly in tests
-- Reuse existing page objects (loginPage, homePage, adminPage, employeeDirectoryPage, etc.)
+- Reuse existing page objects (loginPage, homePage, adminPage, leavePage, etc.)
 - If a new page object is needed, create it following the existing pattern
 - Extend BasePage for shared actions
 - Use PageObjectsManager for composition
@@ -74,7 +75,7 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 - `pages/homePage.ts` - Example of page object pattern
 - `pages/customFixtures/fixtures.ts` - Example of fixture usage
 - `pages/00-basePage.ts` - Base class for all page objects
-- `pages/employeeDirectoryPage.ts` - Example of new page object pattern
+- `pages/leavePage.ts` - Example of new page object pattern
 
 ## Output Format
 
@@ -91,7 +92,7 @@ test.describe("<Feature name>", () => {
     });
   });
 
-  test("<STORY_KEY> [Scenario <SCENARIO_ID>] - <description>", { tag: '@smoke' }, async ({ pageObjects }) => {
+  test("<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>", { tag: '@smoke' }, async ({ pageObjects }) => {
     // scenario: 1.1
     // Test steps using page objects
     await pageObjects.<page>.<method>();
@@ -113,3 +114,8 @@ test.describe("<Feature name>", () => {
   - List of generated test files
   - Summary of what was generated
   - Any notes about page objects created or fixtures used
+  - Any skipped scenarios and why
+
+## Review Gate
+- After the specs are written, run the QA reviewer (`07-qa-reviewer.md`) on the `specs` gate. Show its report to the human.
+- Do not fix findings or run tests until the human gives permission.

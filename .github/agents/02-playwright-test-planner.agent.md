@@ -105,6 +105,8 @@ Every saved plan must start with a "Plan Header" containing these sections, in t
 7. **Roles**: Author, Reviewer, Approver for sign-off. Write "TBD - to be assigned by a human" for Reviewer and Approver. Never invent names.
 8. **Open questions**: anything you could not determine from the application
 
+Review gate: after the plan is saved, run the QA reviewer (`07-qa-reviewer.agent.md`) on the `plan` gate for the story. Show its report to the human. Do not change the plan on your own. Wait for the human's permission before any change or approval.
+
 Then list scenarios exactly as before (### N. Suite name, **Seed:**, #### N.M Scenario name), and add these lines to each scenario:
 - **Priority:** P1, P2 or P3
 - **Type:** Functional, Negative, Boundary or Regression

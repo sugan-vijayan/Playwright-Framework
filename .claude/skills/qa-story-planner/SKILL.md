@@ -19,6 +19,7 @@ Follow the rules in `.ai-agents/framework/safety-rules.md` and `.ai-agents/frame
 2. **Analyse.** Apply `01-jira-story-analyzer.md`. List gaps and questions. Wait for the human to answer them.
 3. **Write the analyzer report.** Save `.ai-agents/workflow/reports/<KEY>-analyzer.md`. Ask first.
 4. **Plan.** Apply `02-test-planner.md`. Give each scenario an ID (`1.1`, `1.2` ...), a tag (`@smoke` or `@regression`) and a layer (`ui`, `api` or `e2e`). Save `.ai-agents/workflow/plans/<KEY>-plan.md`. Ask first.
+4a. **Review the plan (automatic, read-only).** Once the plan file is saved, run the `qa-reviewer` subagent on the `plan` gate for `<KEY>`. Show its full report. Do not fix anything yet. Ask the human for permission before changing the plan or continuing. If the verdict is fail, the plan goes back to step 4 after the human approves the changes.
 5. **Coverage review (read-only).** After the plan is approved, the human runs `npm run jira:coverage -- <KEY>`. It writes `.ai-agents/workflow/reports/<KEY>-xray-coverage.md`. Review it with the human and resolve every duplicate before stage 2.
 
 ## Outputs
@@ -36,7 +37,7 @@ Follow the rules in `.ai-agents/framework/safety-rules.md` and `.ai-agents/frame
 
 ## Status file
 - Path: `.ai-agents/workflow/reports/<KEY>-status.md`. Create it if missing, otherwise append.
-- Add one line per event with the date, for example: `- stage 1: analyzer report saved`, `- stage 1: plan approved`, `- stage 1: coverage reviewed`.
+- Add one line per event with the date, for example: `- stage 1: analyzer report saved`, `- stage 1: plan approved`, `- stage 1: coverage reviewed`, `- review plan: <verdict> (<n> blockers, <n> major, <n> minor)`.
 - Ask before writing the status file, like any other file.
 
 ## Next

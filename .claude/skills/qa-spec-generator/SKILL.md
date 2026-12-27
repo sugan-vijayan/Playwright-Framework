@@ -7,20 +7,21 @@ argument-hint: "<STORY-KEY> [qaGe1|qaGe2|staging]"
 
 # QA Spec Generator (Stage 3)
 
-Follow `.ai-agents/framework/safety-rules.md` and `.ai-agents/framework/copilot-instructions.md`. Read `.ai-agents/workflow/prompts/04-test-generator.md` before starting.
+Follow `.ai-agents/framework/safety-rules.md`, `.ai-agents/framework/test-strategy.md`, `.ai-agents/framework/copilot-instructions.md` and `.ai-agents/framework/training-guide.md`. Read project values (environments, paths, Playwright projects, tags, Jira key) from `.ai-agents/project-profile.md`. Read `.ai-agents/workflow/prompts/04-test-generator.md` before starting.
 
 ## Preconditions (check first, stop if not met)
 - `plans/<KEY>-plan.md` must exist. If not: "Run `/qa-story-planner <KEY> <env>` first."
-- `reports/<KEY>-explorer.md` must exist. If not: "Ask Claude to use the `qa-app-explorer` subagent on the plan first."
+- `reports/<KEY>-exploration.md` must exist. If not: "Ask Claude to use the `qa-app-explorer` subagent on the plan first."
 - `reports/<KEY>-status.md` should show stage 2 done. If it does not, ask the human before continuing.
 
 ## Inputs
 - `.ai-agents/workflow/plans/<KEY>-plan.md` (approved)
-- `.ai-agents/workflow/reports/<KEY>-explorer.md` (from `qa-app-explorer`)
+- `.ai-agents/workflow/reports/<KEY>-exploration.md` (from `qa-app-explorer`)
 
 ## Status file
 - After the run, append to `reports/<KEY>-status.md`: `- stage 3: <passed> passed, <failed> failed, <skipped> skipped (<date>)`. Ask before writing.
 - A line `stage 3: all passed` is what `/qa-xray-reporter` looks for.
+- After the spec review (step 5a), add `- review specs: <verdict> (<n> blockers, <n> major, <n> minor)`. Ask before writing.
 - Environment: default `qaGe2`. If `prod`, ask "Do you want to run in PROD?" and continue only on an explicit yes.
 
 ## Steps (approval at every gate)
@@ -29,11 +30,19 @@ Follow `.ai-agents/framework/safety-rules.md` and `.ai-agents/framework/copilot-
 3. **Propose the files.** List every spec file to create or change, with a one-line summary each. Wait for approval.
 4. **Write the specs.** Titles follow `<KEY> [Scenario <ID>] - should <behaviour> when <condition>`. Xray keys go in `.ai-agents/workflow/xray-test-mappings.json`, not in titles.
 5. **Register authenticated specs.** Add each new authenticated spec to `chromium-authenticated.testMatch` and `chromium.testIgnore` in `playwright.config.ts`. Show the diff and wait for approval.
-6. **Run.** Show the command first, then run it after approval:
-   `test_env=<env> npx playwright test tests/<file>.spec.ts --project=chromium-authenticated`
-7. **Result.**
-   - All pass: report the counts and go to stage 4.
-   - Any fail: stop and call `qa-test-healer` for the failing tests only.
+5a. **Review the specs (automatic, read-only).** Once the specs and config are written, run the `qa-reviewer` subagent on the `specs` gate for `<KEY>`. Show its full report. Do not fix anything yet. Ask the human for permission before changing any file or running the tests. Fixes go back through step 3 or 5 for approval.
+6. **Choose the run scope.** Ask the human to pick one, do not choose for them:
+   - a specific story (all tests with the story key, e.g. `PTR-30`)
+   - a specific test (one scenario ID or title)
+   - smoke (`@smoke`)
+   - regression (`@regression`)
+   Build the command from `.ai-agents/project-profile.md` for the chosen scope and show it. Run it only after approval.
+7. **Run.** Run the chosen scope in headless mode, after approval. Use the run command and project name from `.ai-agents/project-profile.md`.
+8. **Result.**
+   - Any fail: stop and call `qa-test-healer` for the failing tests only. Do not change expected values (number, text, date or any other value) to match the UI. Wait for human confirmation before each fix, and before any assertion change.
+   - A test is done only when it passes in a real browser. Writing it is not enough.
+9. **Headed round (optional, the human decides).** Once the headless run is all green, ask the human whether to run the same scope once more in headed mode (`--headed`). If they say no, skip it and go to step 10. If they say yes, show the command and run it after approval. If the headed round fails, go back to the failure steps in step 8.
+10. **Summary.** When the run passes (and the headed round too, if the human ran it), summarise: what is tested, which business rules are covered, which scope was run, and any missing `data-testid` attributes. Then go to stage 4.
 
 ## Outputs
 - New or changed spec files under `tests/`

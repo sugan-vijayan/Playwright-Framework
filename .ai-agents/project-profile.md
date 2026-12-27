@@ -1,0 +1,51 @@
+# Project Profile: PlawrightFramewWork1 (OrangeHRM demo)
+
+Only this file changes when the project changes. The strategy, agents, skills and safety rules read project values from here.
+
+## Application
+- Name: OrangeHRM demo
+- Test framework: TypeScript + Playwright Test
+
+## Environments
+- Names: `qaGe1`, `qaGe2`, `staging`, `prod`
+- Default environment: `qaGe2`
+- Environment URLs: `environmentConfig/.env.<name>`
+- Secrets: `environmentConfig/.env.local` (git-ignored, never read by agents)
+
+## Paths
+- Specs: `tests/`
+- Page objects: `pages/` (base class `pages/00-basePage.ts`, registry `pages/pageObjectsManager.ts`)
+- Fixtures: `pages/customFixtures/fixtures.ts`
+- Test data: `TestData/`
+- Utilities: `Utlity-Helpers/` (`env.ts`, `auth-helpers.ts`)
+- Playwright config: `playwright.config.ts`
+- Plans: `.ai-agents/workflow/plans/<KEY>-plan.md`
+- Reports: `.ai-agents/workflow/reports/<KEY>-explorer.md`, `<KEY>-status.md`
+- Xray mapping: `.ai-agents/workflow/xray-test-mappings.json`
+
+## Playwright projects
+- `chromium`: fresh browser context, logged out (for specs that must start logged out)
+- `chromium-authenticated`: uses the saved admin session
+- A new authenticated spec must be added to both `chromium-authenticated.testMatch` and `chromium.testIgnore` in `playwright.config.ts`.
+
+## Tags
+- `@smoke`, `@regression`
+
+## Commands
+- Typecheck: `npm run typecheck`
+- Run scopes (headless, set `test_env` first, e.g. `$env:test_env='qaGe2'` in PowerShell):
+  - Specific story: `npx playwright test --project=chromium-authenticated -g "<STORY_KEY>"`
+  - Specific test: `npx playwright test --project=chromium-authenticated -g "<STORY_KEY> \[Scenario <ID>\]"`
+  - Smoke: `npx playwright test --grep @smoke`
+  - Regression: `npx playwright test --grep @regression`
+- Headed round (same scope, add `--headed`): `npx playwright test <scope args> --headed`
+- Run one spec file: `npx playwright test tests/<file>.spec.ts --project=chromium-authenticated`
+- Note: `chromium-authenticated` only matches the authenticated specs. For a scope that also includes logged-out specs, drop `--project` and check the output.
+
+## Tracking
+- Jira project key: `PTR` (story keys like `PTR-30`)
+- Xray: keys come from `xray-test-mappings.json`, not from titles. Creating or uploading to Xray is a human-run step (`npm run xray:create`, CI upload).
+
+## Known exceptions
+- Some existing page objects still use XPath. Do not copy that pattern into new code.
+- Authentication runs in global setup before every run, so admin credentials are always needed.
