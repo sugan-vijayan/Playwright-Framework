@@ -26,7 +26,7 @@ Only this file changes when the project changes. The strategy, agents, skills an
 ## Playwright projects
 - `chromium`: fresh browser context, logged out (for specs that must start logged out)
 - `chromium-authenticated`: uses the saved admin session
-- A new authenticated spec must be added to both `chromium-authenticated.testMatch` and `chromium.testIgnore` in `playwright.config.ts`.
+- A new authenticated spec must be added to both `chromium-authenticated.testMatch` and `chromium.testIgnore` in `playwright.config.ts`. Other new specs, including `tests/api-*.spec.ts`, run in `chromium` with no registration.
 
 ## Tags
 - `@smoke`, `@regression`
@@ -34,13 +34,13 @@ Only this file changes when the project changes. The strategy, agents, skills an
 ## Commands
 - Typecheck: `npm run typecheck`
 - Run scopes (headless, set `test_env` first, e.g. `$env:test_env='qaGe2'` in PowerShell):
-  - Specific story: `npx playwright test --project=chromium-authenticated -g "<STORY_KEY>"`
-  - Specific test: `npx playwright test --project=chromium-authenticated -g "<STORY_KEY> \[Scenario <ID>\]"`
+  - Specific story: `npx playwright test -g "<STORY_KEY>"`
+  - Specific test: `npx playwright test -g "<STORY_KEY> \[Scenario <ID>\]"`
   - Smoke: `npx playwright test --grep @smoke`
   - Regression: `npx playwright test --grep @regression`
 - Headed round (same scope, add `--headed`): `npx playwright test <scope args> --headed`
 - Run one spec file: `npx playwright test tests/<file>.spec.ts --project=chromium-authenticated`
-- Note: `chromium-authenticated` only matches the authenticated specs. For a scope that also includes logged-out specs, drop `--project` and check the output.
+- Note: `chromium-authenticated` only matches the two authenticated specs. Do not add `--project` to story, specific-test, smoke or regression scopes, because those must include the logged-out and API specs too.
 
 ## Tracking
 - Jira project key: `PTR` (story keys look like `PTR-<number>`)

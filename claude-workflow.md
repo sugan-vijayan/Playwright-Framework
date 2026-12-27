@@ -112,10 +112,10 @@ Headed means the browser opens on screen so you can watch the test run. It is op
 1. Wait for Claude to report a full headless pass.
 2. Claude asks: "Run one headed round on the same scope?" Answer `yes` to run it, or `no` to skip to the summary.
 3. If you answer `yes`, Claude shows the command first. It looks like this (the scope part matches what you picked in Step 6):
-   - Story: `npx playwright test --project=chromium-authenticated -g "<STORY_KEY>" --headed`
+   - Story: `npx playwright test -g "<STORY_KEY>" --headed`
    - Smoke: `npx playwright test --grep @smoke --headed`
    - Regression: `npx playwright test --grep @regression --headed`
-   - One test: `npx playwright test --project=chromium-authenticated -g "<STORY_KEY> \[Scenario 1.2\]" --headed`
+   - One test: `npx playwright test -g "<STORY_KEY> \[Scenario 1.2\]" --headed`
 4. Approve the command. Claude runs it, and you can watch the browser.
 5. If the headed round fails, Claude follows the same healer steps as Step 7. It does not skip to the summary.
 

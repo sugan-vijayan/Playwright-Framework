@@ -14,7 +14,7 @@ If a source file is missing, report it as a finding.
 
 ## Input
 - Story key
-- Gate: `plan` (review `.ai-agents/workflow/plans/<KEY>-plan.md` against the story's acceptance criteria) or `specs` (review the spec files named in the generator report, against the plan and the explorer report)
+- Gate: `plan` (review `.ai-agents/workflow/plans/<KEY>-plan.md` against the story's acceptance criteria) or `specs` (review the spec files named in `.ai-agents/workflow/reports/<KEY>-status.md` or in the generator report, against the plan and the explorer report)
 
 ## Checks
 ### Gate: plan
@@ -29,7 +29,7 @@ If a source file is missing, report it as a finding.
 ### Gate: specs
 - Each test is inside `test.describe`, has `// scenario: <ID>`, and its title matches `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>` exactly. A title missing the story key, the scenario ID, the `should` wording, or the `when` condition is a major finding. Example of a passing title: `<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in`.
 - `test` is imported from `pages/customFixtures/fixtures`, not `@playwright/test`. `ENVs` comes from `Utlity-Helpers/env`.
-- Tests use the `pageObjects` fixture. No raw `page.locator` or `page.getByRole` in test files.
+- UI tests use the `pageObjects` fixture. No raw `page.locator` or `page.getByRole` in UI test files. API tests use the `request` fixture and do not use `pageObjects` or `page`.
 - New page objects extend `BasePage`, are registered in `pageObjectsManager.ts`, and do not duplicate an existing one.
 - No hardcoded URLs or literal credentials.
 - No `waitForTimeout` or `networkidle`.
@@ -37,7 +37,7 @@ If a source file is missing, report it as a finding.
 - Each test asserts a business outcome. No assertion was weakened.
 - Every `test.skip` or `test.fixme` has a comment with actual vs expected.
 - Every plan scenario is written, or listed as skipped with a reason.
-- Each new authenticated spec is in `chromium-authenticated.testMatch` and `chromium.testIgnore`.
+- Each new authenticated spec is in `chromium-authenticated.testMatch` and `chromium.testIgnore`. Each other new spec file (including `tests/api-*.spec.ts`) is not excluded by `chromium.testIgnore`, so the `chromium` project picks it up.
 - Before the Xray step: each title has the `[Scenario <ID>]` form, and no Xray key is in the title yet.
 - After the Xray step: each title starts with its Xray key, `<XRAY_KEY> - should ...`, and every key appears once in `<KEY>-xray.md`.
 - Data is synthetic.

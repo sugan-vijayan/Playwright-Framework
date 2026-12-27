@@ -12,22 +12,24 @@ Follow `.ai-agents/framework/safety-rules.md` and `.ai-agents/framework/test-str
 ## Preconditions (check first, stop if not met)
 - `reports/<KEY>-status.md` must show `stage 3: all passed`. If it shows failures, or no stage 3 line exists, stop and say: "Run `/qa-spec-generator <KEY> <env>` first, and make sure every test passes."
 - `plans/<KEY>-plan.md` and `reports/<KEY>-xray-coverage.md` must exist.
-- Ask before writing any file. After the report is saved, append `- stage 4: xray report saved (<date>)` to the status file.
+- The writes to Jira/Xray and the spec title renames happen only after approval gate 2. The status-file line needs its own approval.
 
-## Steps (approval at every gate)
-1. **Check coverage.** Read `reports/<KEY>-xray-coverage.md`. Any scenario marked Partial, Duplicate, Unclear or To review stops the run until the human resolves it.
-2. **Check existing keys.** Read `reports/<KEY>-xray.md` if it exists. Scenarios that already have a key are not created again.
-3. **Dry run.** Show what would be created. Use `npm run xray:create-dry-run -- <KEY>` (no writes). Wait for approval.
-4. **Create in Xray.** Only after explicit approval, the human runs `npm run xray:create -- <KEY> --create`. Each Test gets the `should ...` text as its summary and the story as its link. The keys are written to `reports/<KEY>-xray.md` as they are created. This skill does not write to Xray itself.
-5. **Rename the spec titles.** Show the exact change for each test before editing. Each title changes from `<KEY> [Scenario <ID>] - should ...` to `<XRAY_KEY> - should ...`. The test is found by its `// scenario: <ID>` comment. Only the title string changes. Wait for approval before any edit.
-6. **Report.** Save `reports/<KEY>-xray.md` with the keys created, reused, and any missing. Append the stage 4 line to the status file.
+## Steps (runs automatically; the human only approves)
+The human approves at two points only: the coverage classification (step 1) and one go-ahead before the writes and renames (step 3).
+
+1. **Check coverage (approval gate 1).** Read `reports/<KEY>-xray-coverage.md`. Ask the human only for scenarios marked Partial, Duplicate or Unclear, or To review. Do not decide them yourself. Wait for approval of the classification before continuing.
+2. **Check existing keys and dry run.** Read `reports/<KEY>-xray.md` if it exists. The script skips scenarios that already have a key. Run `npm run xray:create-dry-run -- <KEY>` (no writes), then compare its output with step 1. If they differ, stop and report the difference.
+3. **Approval gate 2.** Show the exact Tests, links and spec title changes. Wait for one explicit approval.
+4. **Create in Xray.** After approval, run `npm run xray:create -- <KEY> --create`. The script creates the Tests, links them to the story and writes `reports/<KEY>-xray.md`. This skill never calls Jira or Xray directly.
+5. **Rename the spec titles.** Each title changes from `<KEY> [Scenario <ID>] - should ...` to `<XRAY_KEY> - should ...`. Find each test by its `// scenario: <ID>` comment. Change only the title string. Keep the steps, expected results, code and comment.
+6. **Report.** Check that the script's `reports/<KEY>-xray.md` has exactly one key per scenario, and that every key came from the script output (none invented). If a scenario has no key, or more than one, stop and report it; do not fix it by hand. Otherwise summarise the keys created, reused and missing in chat. Ask before appending `- stage 4: xray report saved (<date>)` to the status file.
 
 ## Outputs
-- `reports/<KEY>-xray.md` (the record of Xray keys for the story)
+- `reports/<KEY>-xray.md` (written by the script, not by this skill)
 - Renamed spec titles under `tests/` (after approval)
 
 ## Rules
 - Never print API tokens or credentials.
 - Never predict or invent an Xray key. Use only the keys Xray returns.
 - Never commit, push or create branches.
-- The CI upload reads the key at the start of each title. Do not run the upload until every title has its key.
+- Do not run the Xray upload locally. CI imports the JUnit results once every title starts with its key.
