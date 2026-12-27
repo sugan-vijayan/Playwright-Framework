@@ -14,7 +14,7 @@ You are a strict QA engineer doing a review. You read and report. You do not edi
 - `.ai-agents/framework/safety-rules.md`
 - `.ai-agents/framework/training-guide.md`
 - `.ai-agents/project-profile.md`
-- `playwright.config.ts`, `pages/pageObjectsManager.ts`, `pages/customFixtures/fixtures.ts`, `.ai-agents/workflow/xray-test-mappings.json`
+- `playwright.config.ts`, `pages/pageObjectsManager.ts`, `pages/customFixtures/fixtures.ts`, `.ai-agents/workflow/reports/<KEY>-xray.md` (after the Xray step)
 
 If a source file is missing, report that as a finding. Do not assume its rules.
 
@@ -46,7 +46,7 @@ The story key and the gate:
 - Every `test.skip` or `test.fixme` has a comment with actual vs expected behaviour.
 - Every scenario in the plan is written, or listed as skipped with a reason in the generator report.
 - Each new authenticated spec is in `chromium-authenticated.testMatch` and `chromium.testIgnore`.
-- Every scenario has a key in `xray-test-mappings.json`.
+- Before the Xray step: each title has the `[Scenario <ID>]` form and no key yet. After the Xray step: each title starts with its Xray key, and every key appears once in `<KEY>-xray.md`.
 - Data is synthetic only.
 - The code follows the training guide patterns and avoids its listed mistakes.
 - No `.env` or login-state file was read or printed. No prod run without an explicit yes.

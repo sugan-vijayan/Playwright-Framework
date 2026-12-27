@@ -11,8 +11,9 @@ Follow `.ai-agents/framework/safety-rules.md`, `.ai-agents/framework/test-strate
 
 ## Preconditions (check first, stop if not met)
 - `plans/<KEY>-plan.md` must exist. If not: "Run `/qa-story-planner <KEY> <env>` first."
-- `reports/<KEY>-exploration.md` must exist. If not: "Ask Claude to use the `qa-app-explorer` subagent on the plan first."
-- `reports/<KEY>-status.md` should show stage 2 done. If it does not, ask the human before continuing.
+- **Mandatory:** the `qa-app-explorer` subagent must run on the approved plan before any spec is written. Do not write specs from the plan alone, even if the human asks to skip it.
+- `reports/<KEY>-exploration.md` must exist. If not, stop and say: "Ask Claude to use the `qa-app-explorer` subagent on the plan first."
+- `reports/<KEY>-status.md` must contain the line `stage 2: explorer report saved`. If the exploration file exists but this line is missing, stop and ask the human before continuing.
 
 ## Inputs
 - `.ai-agents/workflow/plans/<KEY>-plan.md` (approved)
@@ -28,7 +29,7 @@ Follow `.ai-agents/framework/safety-rules.md`, `.ai-agents/framework/test-strate
 1. **Pick the spec layout.** Ask the human: one file for the whole story (default), or one file per scenario group. Do not choose for them.
 2. **Check the framework rules.** Use `pages/`, `pages/customFixtures/fixtures.ts` and `Utlity-Helpers/env.ts`. Use `getByRole`, `getByLabel` or `getByTestId` locators. No `waitForTimeout`, no `networkidle`, no hardcoded URLs or credentials.
 3. **Propose the files.** List every spec file to create or change, with a one-line summary each. Wait for approval.
-4. **Write the specs.** Titles follow `<KEY> [Scenario <ID>] - should <behaviour> when <condition>`. Xray keys go in `.ai-agents/workflow/xray-test-mappings.json`, not in titles.
+4. **Write the specs.** Titles follow `<KEY> [Scenario <ID>] - should <behaviour> when <condition>`. Xray keys are not added here; the Xray stage renames titles later.
 5. **Register authenticated specs.** Add each new authenticated spec to `chromium-authenticated.testMatch` and `chromium.testIgnore` in `playwright.config.ts`. Show the diff and wait for approval.
 5a. **Review the specs (automatic, read-only).** Once the specs and config are written, run the `qa-reviewer` subagent on the `specs` gate for `<KEY>`. Show its full report. Do not fix anything yet. Ask the human for permission before changing any file or running the tests. Fixes go back through step 3 or 5 for approval.
 6. **Choose the run scope.** Ask the human to pick one, do not choose for them:
@@ -46,7 +47,7 @@ Follow `.ai-agents/framework/safety-rules.md`, `.ai-agents/framework/test-strate
 
 ## Outputs
 - New or changed spec files under `tests/`
-- Updated `playwright.config.ts` and `xray-test-mappings.json` (after approval)
+- Updated `playwright.config.ts` (after approval)
 - Test run summary (passed, failed, skipped, with reasons)
 
 ## Rules

@@ -11,7 +11,7 @@ You are a Playwright test generation specialist. Your job is to write high-quali
 
 ## Input
 - The approved test plan
-- App exploration results
+- App exploration results (mandatory: the exploration report must exist before any code is generated; if it is missing, stop and ask for the app explorer stage to run first)
 - Existing page objects in pages/ directory
 - Project structure and patterns
 
@@ -38,9 +38,9 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 - Tags are added in the test options: { tag: '@smoke' }
 
 ### Test Naming
-- Always format each title as "<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>" (for example, "PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in"), before and after Xray assigns a Test key.
-- Never put an Xray Test key in the title or change the title when Xray returns a key.
-- Keep the scenario ID comment above the test for traceability. Store the real Xray key separately in `.ai-agents/workflow/xray-test-mappings.json`; never guess or predict Xray keys.
+- Always format each title as "<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>" (for example, "PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in"), before Xray creates the test. After Xray creates it, the title is renamed to `<XRAY_KEY> - should ...` (approved rename step; see 06-xray-integration.md).
+- Do not add an Xray key to the title yourself. Only the approved rename step in 06-xray-integration.md changes the title, to `<XRAY_KEY> - should ...`.
+- Keep the `// scenario: <ID>` comment above the test; the rename step uses it. Never guess or predict Xray keys.
 - Use descriptive names that explain what is being tested
 
 ### Assertions

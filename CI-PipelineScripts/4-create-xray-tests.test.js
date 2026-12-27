@@ -4,10 +4,68 @@ const test = require("node:test");
 const {
   parseMissingScenarios,
   parsePlanScenarios,
+  parseSpecScenarioTitles,
+  parseExistingKeys,
+  toXraySummary,
   buildTestDefinition,
   validateReturnedKey,
   extractReturnedKey,
 } = require("./4-create-xray-tests");
+
+test("reads scenario titles from spec comments", () => {
+  const spec = [
+    "// scenario: 1.1",
+    'test("PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in", { tag: "@smoke" }, async () => {});',
+    "// scenario: 1.2",
+    "test('PTR-30 [Scenario 1.2] - should open the leave list when Leave is clicked', async () => {});",
+  ].join("\n");
+
+  const scenarios = parseSpecScenarioTitles(spec, "PTR-30.spec.ts");
+
+  assert.equal(
+    scenarios.get("1.1").title,
+    "PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in",
+  );
+  assert.equal(scenarios.get("1.2").title, "PTR-30 [Scenario 1.2] - should open the leave list when Leave is clicked");
+});
+
+test("rejects a scenario ID used twice in one spec", () => {
+  const spec = [
+    "// scenario: 1.1",
+    'test("PTR-30 [Scenario 1.1] - should a when b", async () => {});',
+    "// scenario: 1.1",
+    'test("PTR-30 [Scenario 1.1] - should c when d", async () => {});',
+  ].join("\n");
+
+  assert.throws(() => parseSpecScenarioTitles(spec, "x.spec.ts"), /appears twice/);
+});
+
+test("removes the planning prefix to make the Xray summary", () => {
+  assert.equal(
+    toXraySummary("PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in", "PTR-30", "1.1"),
+    "should show the dashboard when a valid user logs in",
+  );
+  assert.equal(toXraySummary("PTR-30 [Scenario 2.1] - should x", "PTR-30", "1.1"), null);
+});
+
+test("reads keys already created on an earlier run", () => {
+  const report = [
+    "# Xray Integration Report: PTR-30",
+    "",
+    "## Scenario keys",
+    "",
+    "- 1.1: PTR-45 - should show the dashboard when a valid user logs in",
+    "- 1.2: PTR-46 - should open the leave list",
+  ].join("\n");
+
+  const keys = parseExistingKeys(report);
+
+  assert.deepEqual(keys.get("1.1"), {
+    testKey: "PTR-45",
+    summary: "should show the dashboard when a valid user logs in",
+  });
+  assert.equal(keys.get("1.2").testKey, "PTR-46");
+});
 
 test("parses Missing scenario rows", () => {
   const report =
@@ -54,6 +112,7 @@ test("builds an Xray Test definition", () => {
     projectKey: "PTR",
     storyKey: "PTR-30",
     id: "1.1",
+    summary: "should show the dashboard when a valid user logs in",
     name: "Navigate from Dashboard",
     tag: "smoke",
     preconditions: "Dashboard is open.",
@@ -62,6 +121,7 @@ test("builds an Xray Test definition", () => {
   });
 
   assert.deepEqual(definition.fields.project, { key: "PTR" });
+  assert.equal(definition.fields.summary, "should show the dashboard when a valid user logs in");
   assert.equal(definition.fields.issuetype.name, "Test");
   assert.deepEqual(definition.fields.labels, ["smoke"]);
   assert.match(definition.fields.description, /Story: PTR-30/);

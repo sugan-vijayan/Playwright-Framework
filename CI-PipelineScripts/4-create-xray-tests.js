@@ -5,10 +5,6 @@ const path = require("node:path");
 const dotenv = require("dotenv");
 
 const DEFAULT_XRAY_BASE_URL = "https://xray.cloud.getxray.app";
-const DEFAULT_MAPPING_FILE = path.resolve(
-  __dirname,
-  "../.ai-agents/workflow/xray-test-mappings.json",
-);
 const DEFAULT_REPORT_DIRECTORY = path.resolve(
   __dirname,
   "../.ai-agents/workflow/reports",
@@ -17,6 +13,7 @@ const DEFAULT_PLAN_DIRECTORY = path.resolve(
   __dirname,
   "../.ai-agents/workflow/plans",
 );
+const DEFAULT_SPEC_DIRECTORY = path.resolve(__dirname, "../tests");
 
 function loadLocalEnvironment() {
   const envPath = path.resolve(
@@ -104,22 +101,70 @@ function parsePlanScenarios(planText) {
   return scenarios;
 }
 
-function loadJsonObject(filePath) {
-  if (!fs.existsSync(filePath)) {
-    return {};
+/**
+ * Reads each spec's "// scenario: <ID>" comment and the title of the test below it.
+ * Returns a Map of scenario ID -> { title, file }. A scenario ID used twice is an error.
+ */
+function parseSpecScenarioTitles(specText, fileName = "spec") {
+  const pattern = /\/\/\s*scenario:\s*(\d+(?:\.\d+)*)[^\n]*\n\s*test\(\s*(["'`])(.*?)\2/g;
+  const scenarios = new Map();
+  let match;
+
+  while ((match = pattern.exec(specText)) !== null) {
+    const scenarioId = match[1];
+    if (scenarios.has(scenarioId)) {
+      throw new Error(`Scenario ${scenarioId} appears twice in ${fileName}. Each scenario needs one test.`);
+    }
+    scenarios.set(scenarioId, { title: match[3], file: fileName });
   }
 
-  let value;
-  try {
-    value = JSON.parse(fs.readFileSync(filePath, "utf8"));
-  } catch (error) {
-    throw new Error(`Could not parse mapping file ${filePath}: ${error.message}`);
+  return scenarios;
+}
+
+function findSpecScenarioTitles(specDirectory) {
+  const scenarios = new Map();
+  const specFiles = fs
+    .readdirSync(specDirectory)
+    .filter((name) => name.endsWith(".spec.ts"));
+
+  for (const fileName of specFiles) {
+    const text = fs.readFileSync(path.join(specDirectory, fileName), "utf8");
+    for (const [scenarioId, entry] of parseSpecScenarioTitles(text, fileName)) {
+      if (scenarios.has(scenarioId)) {
+        throw new Error(
+          `Scenario ${scenarioId} appears in both ${scenarios.get(scenarioId).file} and ${fileName}. Each scenario needs one test.`,
+        );
+      }
+      scenarios.set(scenarioId, entry);
+    }
   }
 
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(`Mapping file must contain a JSON object: ${filePath}`);
+  return scenarios;
+}
+
+/**
+ * Xray summary = the spec title without the planning prefix.
+ * "PTR-30 [Scenario 1.1] - should show X" -> "should show X"
+ */
+function toXraySummary(title, storyKey, scenarioId) {
+  const prefix = `${storyKey} [Scenario ${scenarioId}] - `;
+  if (!title.startsWith(prefix)) {
+    return null;
   }
-  return value;
+  return title.slice(prefix.length).trim();
+}
+
+/** Scenario IDs already created on an earlier run: ID -> { testKey, summary }. */
+function parseExistingKeys(reportText) {
+  const keys = new Map();
+  const linePattern = /^- (\d+(?:\.\d+)*): ([A-Z][A-Z0-9_]*-\d+) - (.*)$/gm;
+  let match;
+
+  while ((match = linePattern.exec(reportText)) !== null) {
+    keys.set(match[1], { testKey: match[2], summary: match[3].trim() });
+  }
+
+  return keys;
 }
 
 function buildTestDefinition(scenario) {
@@ -140,7 +185,7 @@ function buildTestDefinition(scenario) {
   return {
     fields: {
       project: { key: scenario.projectKey },
-      summary: scenario.name,
+      summary: scenario.summary,
       issuetype: { name: "Test" },
       description,
       labels: [scenario.tag],
@@ -292,28 +337,21 @@ async function linkTestToStory(jiraBaseUrl, testKey, storyKey) {
   }
 }
 
-function writeJsonAtomically(filePath, value) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const temporaryPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(temporaryPath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  fs.renameSync(temporaryPath, filePath);
-}
-
-function writeReport(reportFile, storyKey, projectKey, proposals, created) {
+/** Writes the report. Keeps earlier entries so a re-run never loses a created key. */
+function writeReport(reportFile, storyKey, projectKey, entries) {
   fs.mkdirSync(path.dirname(reportFile), { recursive: true });
   const lines = [
     `# Xray Integration Report: ${storyKey}`,
     "",
     `- Parent story: ${storyKey}`,
     `- Project: ${projectKey}`,
-    `- Missing scenarios proposed: ${proposals.length}`,
-    `- Tests created: ${created.length}`,
+    `- Tests in report: ${entries.length}`,
     "",
-    "## Scenario mappings",
+    "## Scenario keys",
     "",
-    ...created.map(
-      ({ scenario, testKey }) =>
-        `- ${scenario.id}: ${testKey} - ${scenario.name}`,
+    ...entries.map(
+      ({ scenarioId, testKey, summary }) =>
+        `- ${scenarioId}: ${testKey} - ${summary}`,
     ),
     "",
   ];
@@ -323,9 +361,13 @@ function writeReport(reportFile, storyKey, projectKey, proposals, created) {
 async function main() {
   const args = process.argv.slice(2).filter((value) => !value.startsWith("--"));
   const create = process.argv.includes("--create");
-  const storyKey = validateIssueKey(
-    args[0] || process.env.XRAY_STORY_KEY || "PTR-30",
-  );
+  const rawStoryKey = args[0] || process.env.XRAY_STORY_KEY;
+  if (!rawStoryKey) {
+    throw new Error(
+      "Pass the story key, for example: npm run xray:create -- PTR-30 --create",
+    );
+  }
+  const storyKey = validateIssueKey(rawStoryKey);
   const projectKey =
     process.env.XRAY_PROJECT_KEY || storyKey.split("-")[0];
 
@@ -337,8 +379,9 @@ async function main() {
   const coverageFile =
     process.env.XRAY_COVERAGE_FILE ||
     path.join(DEFAULT_REPORT_DIRECTORY, `${storyKey}-xray-coverage.md`);
-  const mappingFile =
-    process.env.XRAY_TEST_MAPPING_FILE || DEFAULT_MAPPING_FILE;
+  const specDirectory =
+    process.env.XRAY_SPEC_DIRECTORY || DEFAULT_SPEC_DIRECTORY;
+  const reportFile = path.join(DEFAULT_REPORT_DIRECTORY, `${storyKey}-xray.md`);
 
   if (!fs.existsSync(planFile)) {
     throw new Error(`Approved plan not found: ${planFile}`);
@@ -355,33 +398,61 @@ async function main() {
     return;
   }
 
-  const planScenarios = parsePlanScenarios(
-    fs.readFileSync(planFile, "utf8"),
-  );
-  const mappings = loadJsonObject(mappingFile);
-  const storyMappings = { ...(mappings[storyKey] || {}) };
+  const specScenarios = findSpecScenarioTitles(specDirectory);
+  const existingKeys = fs.existsSync(reportFile)
+    ? parseExistingKeys(fs.readFileSync(reportFile, "utf8"))
+    : new Map();
+  const planScenarios = parsePlanScenarios(fs.readFileSync(planFile, "utf8"));
 
-  const proposals = planScenarios
-    .filter((scenario) => missing.has(scenario.id))
-    .filter((scenario) => !storyMappings[scenario.id])
-    .map((scenario) => ({
+  const proposals = [];
+  const alreadyCreated = [];
+
+  for (const scenario of planScenarios) {
+    if (!missing.has(scenario.id)) continue;
+
+    const spec = specScenarios.get(scenario.id);
+    if (!spec) {
+      throw new Error(
+        `No spec test has "// scenario: ${scenario.id}". Generate the spec before creating Xray Tests.`,
+      );
+    }
+
+    if (existingKeys.has(scenario.id)) {
+      const { testKey, summary } = existingKeys.get(scenario.id);
+      alreadyCreated.push({ scenarioId: scenario.id, testKey, summary });
+      continue;
+    }
+
+    const summary = toXraySummary(spec.title, storyKey, scenario.id);
+    if (summary === null) {
+      throw new Error(
+        `Title for scenario ${scenario.id} must start with "${storyKey} [Scenario ${scenario.id}] - ": "${spec.title}".`,
+      );
+    }
+
+    proposals.push({
       ...scenario,
       projectKey,
       storyKey,
-    }));
+      summary,
+    });
+  }
+
+  if (alreadyCreated.length > 0) {
+    console.log("Already created on an earlier run (apply the title rename if not done yet):");
+    for (const { scenarioId, testKey } of alreadyCreated) {
+      console.log(`- ${scenarioId}: ${testKey}`);
+    }
+  }
 
   if (proposals.length === 0) {
-    console.log(
-      "Every Missing scenario is already mapped. No Test cases will be created.",
-    );
+    console.log("No new Test cases to create.");
     return;
   }
 
   console.log(`Proposed Xray Test cases for ${storyKey}:`);
   for (const scenario of proposals) {
-    console.log(
-      `- ${scenario.id}: ${scenario.name} [${scenario.tag}]`,
-    );
+    console.log(`- ${scenario.id}: ${scenario.summary} [${scenario.tag}]`);
   }
 
   if (!create) {
@@ -398,7 +469,11 @@ async function main() {
     );
   }
 
-  const created = [];
+  const entries = alreadyCreated.map(({ scenarioId, testKey, summary }) => ({
+    scenarioId,
+    testKey,
+    summary,
+  }));
   const normalizedJiraBaseUrl = jiraBaseUrl.replace(/\/+$/, "");
 
   for (const scenario of proposals) {
@@ -407,39 +482,23 @@ async function main() {
       normalizedJiraBaseUrl,
     );
     const testKey = extractReturnedKey(result, projectKey);
-
-    storyMappings[scenario.id] = testKey;
-    mappings[storyKey] = storyMappings;
-    writeJsonAtomically(mappingFile, mappings);
+    entries.push({ scenarioId: scenario.id, testKey, summary: scenario.summary });
+    // Write the key before linking, so a link failure never loses the key.
+    writeReport(reportFile, storyKey, projectKey, entries);
 
     try {
       await linkTestToStory(normalizedJiraBaseUrl, testKey, storyKey);
     } catch (error) {
-      writeReport(
-        path.join(
-          DEFAULT_REPORT_DIRECTORY,
-          `${storyKey}-xray.md`,
-        ),
-        storyKey,
-        projectKey,
-        proposals,
-        [...created, { scenario, testKey }],
-      );
       throw new Error(
-        `${error.message} Test ${testKey} was created and mapped but linking may be incomplete.`,
+        `${error.message} Test ${testKey} was created and recorded in ${reportFile}, but linking may be incomplete.`,
       );
     }
 
-    created.push({ scenario, testKey });
-    console.log(`Created and linked ${testKey}: ${scenario.name}`);
+    console.log(`Created and linked ${testKey}: ${scenario.summary}`);
   }
 
-  writeReport(
-    path.join(DEFAULT_REPORT_DIRECTORY, `${storyKey}-xray.md`),
-    storyKey,
-    projectKey,
-    proposals,
-    created,
+  console.log(
+    `Done. Keys are in ${reportFile}. Next: approve the title rename so each test starts with its key.`,
   );
 }
 
@@ -453,6 +512,9 @@ if (require.main === module) {
 module.exports = {
   parseMissingScenarios,
   parsePlanScenarios,
+  parseSpecScenarioTitles,
+  parseExistingKeys,
+  toXraySummary,
   buildTestDefinition,
   validateReturnedKey,
   extractReturnedKey,

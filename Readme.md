@@ -217,7 +217,7 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 - `CI-PipelineScripts/2-Report_summary.js` — Reads `test-results/report.json` and appends a Markdown test summary to the GitHub Actions step summary.
   - Why: makes CI results visible directly on the GitHub Actions run page.
   - Used by: the `Add test cases to workflow summary` step in `playwright.yml`.
-- `CI-PipelineScripts/3-Upload_xray.js` — Reads the JUnit report, resolves story/scenario titles through `.ai-agents/workflow/xray-test-mappings.json` (while preserving legacy direct-key titles), and imports results into Xray Cloud.
+- `CI-PipelineScripts/3-Upload_xray.js` — Reads the JUnit report, takes the Xray Test key from the start of each renamed title (`<XRAY_KEY> - should ...`), and imports results into Xray Cloud.
   - Why: maps Playwright results back to Jira/Xray test cases.
   - Used by: the `Import Playwright results into Xray` step in `playwright.yml`.
 - `CI-PipelineScripts/1-Report_mail.js` — Optional Microsoft Graph email reporter. The workflow step is currently commented out, so no email is sent.
@@ -511,7 +511,7 @@ Normal unauthenticated specs still get fresh browser contexts, which keeps login
 The framework separates test execution from reporting:
 
 - Playwright reporters produce console, HTML, JSON, and JUnit output.
-- `CI-PipelineScripts/3-Upload_xray.js` converts JUnit results into Xray Cloud imports.
+- `CI-PipelineScripts/3-Upload_xray.js` converts JUnit results into Xray Cloud imports, using the key at the start of each title.
 - `CI-PipelineScripts/2-Report_summary.js` converts JSON results into a GitHub Actions Markdown summary.
 - `CI-PipelineScripts/1-Report_mail.js` is an optional Microsoft Graph email reporter, currently disabled.
 
@@ -692,19 +692,16 @@ npx playwright test --list
 
 ### Xray requirements
 
-For generated tests titled `<STORY_KEY> [Scenario <ID>] - <name>`, `3-Upload_xray.js` resolves the actual Xray Test key through `.ai-agents/workflow/xray-test-mappings.json`. For example:
+The flow has two title stages:
 
-```json
-{
-  "PTR-30": {
-    "1.3": "PTR-87"
-  }
-}
-```
+1. **Before Xray:** the generated title is `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`, for example `PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in`.
+2. **After Xray creates the test:** Xray returns a key, and the title is renamed (after approval) to `<XRAY_KEY> - should <behaviour> when <condition>`, for example `PTR-45 - should show the dashboard when a valid user logs in`. The `// scenario: <ID>` comment stays in the spec.
 
-Use only real Xray Test keys returned by Xray. Never put those keys in generated test titles or guess them. Legacy tests may continue to use a direct Xray Test key in the title. If a scenario title has no mapping, or any testcase cannot be mapped, the script stops without uploading results.
+`3-Upload_xray.js` reads the Xray key from the start of each title. It stops without uploading if a title still has `[Scenario …]`, if a title key equals the story key, or if two tests share a key. The story key is optional: pass it as the `story_key` input when you run the workflow, or set `XRAY_STORY_KEY`. Without it, the story-key guard is skipped and a warning is printed.
 
-The workflow currently imports into Test Execution `PTR-5` unless `XRAY_TEST_EXECUTION_KEY` is configured.
+Use only real Xray Test keys returned by Xray. Never write keys into titles by hand or guess them. The Xray report `.ai-agents/workflow/reports/<STORY_KEY>-xray.md` records the keys for each story.
+
+The workflow imports into the Test Execution set by `XRAY_TEST_EXECUTION_KEY`, which defaults to `PTR-5`.
 
 ## 10. Common Commands
 
@@ -763,7 +760,7 @@ npx playwright test tests/02LoginpageJsonData.spec.ts
 1. Create `tests/<number><Name>.spec.ts`.
 2. Import `test` from `../pages/customFixtures/fixtures` when fixtures are needed.
 3. Keep selectors inside page objects, not specs.
-4. For planned scenarios, title tests as `<STORY_KEY> [Scenario <ID>] - <description>` and store the returned Xray Test key in `.ai-agents/workflow/xray-test-mappings.json`.
+4. For planned scenarios, title tests as `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`. After Xray creates the test, rename the title to `<XRAY_KEY> - should <behaviour> when <condition>` (approved step) and keep the `// scenario: <ID>` comment.
 5. Use data files or fixtures for credentials and test inputs.
 
 ### Add CSV-backed data

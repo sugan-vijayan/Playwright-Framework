@@ -260,7 +260,7 @@ git push
 
 ## 📚 **Related Documentation**
 
-- **Beginner's Guide:** `.ai-agents/BEGINNER-GUIDE.md` - Detailed explanations
+- **Beginner's Guide:** `Readme/02-BEGINNER-GUIDE.md` - Detailed explanations
 - **Agent Definitions:** `.github/agents/` - Individual agent configs
 - **Safety Rules:** `.ai-agents/framework/safety-rules.md` - Security guidelines
 

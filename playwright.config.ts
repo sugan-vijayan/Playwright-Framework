@@ -170,8 +170,8 @@ export default defineConfig({
       name: 'chromium',
       testIgnore: [
         '**/04LoginpageAuthStorage.spec.ts',
-        '**/05AdminUserSearch.storageState.spec.ts',
-        '**/PTR-30-my-leave.spec.ts'
+        '**/05AdminUserSearch.storageState.spec.ts'
+        // '**/PTR-30-my-leave.spec.ts'
       ],
       use: {
         browserName: "chromium",
@@ -187,8 +187,8 @@ export default defineConfig({
       name: 'chromium-authenticated',
       testMatch: [
         '**/04LoginpageAuthStorage.spec.ts',
-        '**/05AdminUserSearch.storageState.spec.ts',
-        '**/PTR-30-*.spec.ts'
+        '**/05AdminUserSearch.storageState.spec.ts'
+        // '**/PTR-30-*.spec.ts'
       ],
       use: {
         browserName: 'chromium',

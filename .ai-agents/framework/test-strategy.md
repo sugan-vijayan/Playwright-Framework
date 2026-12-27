@@ -24,7 +24,7 @@ Automated end-to-end tests protect the business outcomes a user depends on. A te
 - Each test is independent: it creates or chooses its own data and does not depend on another test's result or order.
 - Each test asserts at least one business outcome, not only that a page loaded.
 - Titles state the behaviour and the condition, for example `should show the discounted total when a coupon is applied`.
-- Each test maps to one scenario ID in the approved plan. Tracking keys go in the mapping file, not in the title.
+- Each test maps to one scenario ID in the approved plan. Before Xray, the title carries the story key and scenario ID. After Xray creates the test, the title starts with its Xray key (`<XRAY_KEY> - should ...`); the scenario tag is removed.
 - Use synthetic data only. No real customer data.
 
 ## 6. Locators and waits

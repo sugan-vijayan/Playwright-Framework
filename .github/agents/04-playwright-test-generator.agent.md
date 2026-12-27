@@ -64,7 +64,7 @@ You are a Playwright Test Generator, an expert in browser automation and end-to-
   - Place each test inside a `test.describe(...)` matching the top-level test plan item.
   - Add `// scenario: <ID>` in the comment block right above each `test()`.
   - Always format each title as `"<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>"` (e.g., `"PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in"`), before and after Xray assigns a Test key.
-  - Never put an Xray Test key in the title or change the title when Xray returns a key. Keep the `// scenario: <SCENARIO_ID>` comment for traceability; the Xray key is stored separately in `.ai-agents/workflow/xray-test-mappings.json`.
+  - Do not add an Xray key to the title yourself. Only the approved rename step in `06-xray-integration.agent.md` changes the title, to `<XRAY_KEY> - should ...`. Keep the `// scenario: <SCENARIO_ID>` comment; the rename step uses it.
   - Apply `@smoke` or `@regression` tags as specified in the test plan scenario.
   - Include a comment with the step text before each step execution. Do not duplicate comments if a step requires multiple actions.
 - **Assertions & Stability:** Every test must assert a business outcome, not only that an element is visible. Do not use `waitForTimeout` or `networkidle`.

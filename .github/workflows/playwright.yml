@@ -22,6 +22,11 @@ on:
           - "@regression"
           - "@sanity"
         default: all
+      story_key:
+        description: Jira story key for the Xray upload, for example PTR-30 (optional; enables the story-key guard)
+        required: false
+        type: string
+        default: ""
   #push:
    # branches: [main, master]
   pull_request:
@@ -242,6 +247,7 @@ jobs:
         XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
         XRAY_PROJECT_KEY: PTR
         XRAY_TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
+        XRAY_STORY_KEY: ${{ inputs.story_key }}
       run: node CI-PipelineScripts/3-Upload_xray.js
     - name: Add run history comment to Xray
       if: ${{ always() && steps.xray-import.outcome == 'success' }}

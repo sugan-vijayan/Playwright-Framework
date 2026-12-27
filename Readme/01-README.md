@@ -2,11 +2,11 @@
 
 This directory contains the complete AI QA workflow system for automated E2E test generation. All components are consolidated under `.ai-agents/` for a clean, organized structure.
 
-📚 **New to AI QA?** Start with the [Beginner's Guide](BEGINNER-GUIDE.md) for a step-by-step walkthrough.
+📚 **New to AI QA?** Start with the [Beginner's Guide](02-BEGINNER-GUIDE.md) for a step-by-step walkthrough.
 
-⚡ **Daily Reference?** Use the [Daily Workflow](DAILY-WORKFLOW.md) for quick step-by-step instructions.
+⚡ **Daily Reference?** Use the [Daily Workflow](03-DAILY-WORKFLOW.md) for quick step-by-step instructions.
 
-🧪 **Workflow Validation?** See the [Workflow Test Report](WORKFLOW-TEST-REPORT.md) for Principal QA assessment (with completed improvements).
+🧪 **Workflow Validation?** See the [Workflow Test Report](04-WORKFLOW-EXAMPLE_TEST-REPORT.md) for Principal QA assessment (with completed improvements).
 
 ## 🎯 **Recent Improvements**
 

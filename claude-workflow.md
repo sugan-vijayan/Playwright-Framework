@@ -137,11 +137,12 @@ You can also run the same command yourself in the terminal, after setting the en
 ## Step 8: Prepare the Xray step (stage 4)
 
 - Only run this after a fully green test run.
-- Type `/qa-xray-reporter PTR-30`.
-- Claude checks that every scenario has a key in `.ai-agents/workflow/xray-test-mappings.json`. If one is missing, stop and fix it.
-- Claude shows a dry run first. Review it.
-- Output: `.ai-agents/workflow/reports/PTR-30-xray.md`.
-- The actual Xray upload is run by you, after approval. Claude does not write to Xray by itself.
+- Type `/qa-xray-reporter <STORY-KEY>` with the story key for this run (for example `PTR-30`). The key is given per run, never stored.
+- Claude shows a dry run first (`npm run xray:create-dry-run -- <STORY-KEY>`). Review it.
+- You approve, then run the create step yourself: `npm run xray:create -- <STORY-KEY> --create`. Xray creates each test under the story, with the `should ...` text as the summary. Claude does not write to Xray by itself.
+- Output: `.ai-agents/workflow/reports/<STORY-KEY>-xray.md`, which lists each scenario and its Xray key.
+- Rename step: Claude shows each title change (`<STORY-KEY> [Scenario <ID>] - should ...` becomes `<XRAY-KEY> - should ...`). You approve it, then Claude makes the change. The `// scenario:` comment stays.
+- Upload: the CI run uploads results. Enter the story key in the optional `story_key` input when you start the workflow. The upload checks that every title starts with its Xray key and stops if any title is still unrenamed. Nothing uploads in that case.
 
 ## Step 9: Review and commit (you do this)
 
@@ -181,3 +182,38 @@ You can also run the same command yourself in the terminal, after setting the en
 - The review gates are wired on both sides: the plan gate (`02-playwright-test-planner.agent.md` and `02-test-planner.md`) and the spec gate (`04-playwright-test-generator.agent.md` and `04-test-generator.md`).
 - The Copilot agents in `.github/agents/` are the older six-stage version. They don't include the new skills. The Copilot healer has the same expected-value and approval rules as the Claude healer, but the Copilot agents and orchestrator prompts do not yet read `project-profile.md`.
 - The Xray upload has failed before. Don't trust a green Xray step until you've checked the mapping and the report yourself.
+
+## How to call each skill and agent
+
+Use the skill or agent that matches the stage. Replace `PTR-30` with your story key and `qaGe2` with your environment.
+
+**Claude skills (`.claude/skills/`)**
+
+| Name | Stage / Role | One-line description | How to run |
+|---|---|---|---|
+| `qa-story-planner` | Stage 1, test designer | Reads the fetched Jira story, writes the analysis and the approved test plan (`plans/<KEY>-plan.md`). | Type `/qa-story-planner PTR-30 qaGe2` (slash command only; the AI can't start it on its own). |
+| `qa-spec-generator` | Stage 3, test automation engineer | Writes Playwright specs from the approved plan and explorer report, runs them, and calls the healer only if a spec fails. | Type `/qa-spec-generator PTR-30 qaGe2` (slash command only). |
+| `qa-xray-reporter` | Stage 4, Xray integrator | Creates missing Xray Tests for the story, records their keys, and renames spec titles after approval. | Type `/qa-xray-reporter PTR-30` (slash command only). |
+| `playwright-cli` | Utility, browser automation | Drives a browser from the command line to interact with pages, test them, and work with Playwright tests. | Type `/playwright-cli`, or ask Claude in plain words, e.g. "open the login page and check the title". |
+
+**Claude agents (`.claude/agents/`)**
+
+| Name | Stage / Role | One-line description | How to run |
+|---|---|---|---|
+| `qa-app-explorer` | Stage 2, app explorer | Walks the approved plan in the test environment using Playwright MCP tools and records what it sees. Read-only, writes no tests. | Ask Claude, e.g. "use the qa-app-explorer agent to explore PTR-30 on qaGe2". |
+| `qa-reviewer` | Review, strict QA reviewer | Checks a plan or generated specs against the framework rules and reports findings only. Never edits. | Ask Claude, e.g. "use the qa-reviewer agent to review the PTR-30 plan". |
+| `qa-test-healer` | Stage 3 helper, debugger | Diagnoses failing specs and proposes fixes, editing only after approval. Fixes only test-code causes, not app bugs. | Ask Claude, e.g. "use the qa-test-healer agent to fix the failing PTR-30 specs". It also runs automatically when `qa-spec-generator` finds a failure. |
+
+**Git (Copilot) agents (`.github/agents/`)**
+
+| Name | Stage / Role | One-line description | How to run |
+|---|---|---|---|
+| `01-jira-story-analyzer` | Stage 1, requirements analyst | Fetches Jira stories and finds gaps, ambiguities and open questions in the acceptance criteria before planning. | In Copilot Chat, select `01-jira-story-analyzer` from the agent dropdown, then type your prompt, e.g. "analyze PTR-30". |
+| `02-playwright-test-planner` | Stage 1, test designer | Creates a comprehensive test plan for a web application using the browser. | Select `02-playwright-test-planner` in the agent dropdown, then type e.g. "plan tests for PTR-30". |
+| `03-app-explorer` | Stage 2, app explorer | Explores the app with Playwright MCP tools and maps elements, navigation flows and interaction patterns for test generation. | Select `03-app-explorer`, then type e.g. "explore PTR-30 using the approved plan". |
+| `04-playwright-test-generator` | Stage 3, test automation engineer | Generates Playwright browser tests from an approved plan and exploration report. | Select `04-playwright-test-generator`, then type e.g. "generate specs for PTR-30". |
+| `05-playwright-test-healer` | Stage 3 helper, debugger | Debugs and fixes failing Playwright tests. | Select `05-playwright-test-healer`, then type e.g. "fix the failing PTR-30 tests". |
+| `06-xray-integration` | Stage 4, Xray integrator | Creates approved Xray test cases via API, links them to the Jira story, and maps the real keys to scenarios. | Select `06-xray-integration`, then type e.g. "create Xray tests for PTR-30". |
+| `07-qa-reviewer` | Review, strict QA reviewer | Read-only reviewer that checks a plan or specs against framework rules and reports findings without editing. | Select `07-qa-reviewer`, then type e.g. "review the PTR-30 specs". |
+
+The `/qa-` skills are slash-only because they set `disable-model-invocation: true`. The Claude agents and `playwright-cli` have no such flag, so you can ask for them in plain language.

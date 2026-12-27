@@ -20,8 +20,8 @@ Only this file changes when the project changes. The strategy, agents, skills an
 - Utilities: `Utlity-Helpers/` (`env.ts`, `auth-helpers.ts`)
 - Playwright config: `playwright.config.ts`
 - Plans: `.ai-agents/workflow/plans/<KEY>-plan.md`
-- Reports: `.ai-agents/workflow/reports/<KEY>-explorer.md`, `<KEY>-status.md`
-- Xray mapping: `.ai-agents/workflow/xray-test-mappings.json`
+- Reports: `.ai-agents/workflow/reports/<KEY>-exploration.md`, `<KEY>-status.md`
+- Xray report (keys per story): `.ai-agents/workflow/reports/<KEY>-xray.md`
 
 ## Playwright projects
 - `chromium`: fresh browser context, logged out (for specs that must start logged out)
@@ -44,7 +44,9 @@ Only this file changes when the project changes. The strategy, agents, skills an
 
 ## Tracking
 - Jira project key: `PTR` (story keys like `PTR-30`)
-- Xray: keys come from `xray-test-mappings.json`, not from titles. Creating or uploading to Xray is a human-run step (`npm run xray:create`, CI upload).
+- Story key: given per run (for example `PTR-30` in one run, another key next time). Never stored in this file.
+- Xray create: `npm run xray:create-dry-run -- <STORY_KEY>`, then `npm run xray:create -- <STORY_KEY> --create`. Human-approved.
+- Xray keys go into the spec titles after creation (`<XRAY_KEY> - should ...`). The CI upload reads them and needs `XRAY_STORY_KEY` (optional workflow input `story_key`).
 
 ## Known exceptions
 - Some existing page objects still use XPath. Do not copy that pattern into new code.

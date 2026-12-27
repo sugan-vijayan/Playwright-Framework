@@ -103,25 +103,20 @@ Only when the human explicitly requests a separate Test Execution, create one to
 - Reuse existing keys for `Covered` scenarios. Do not modify existing Test issues unless separately approved.
 - Create a Jira/Xray story relationship only if it does not already exist.
 
-## 3. Save the Xray key mapping; keep titles unchanged
-- For every covered or newly created scenario with a reviewed Xray key, map the story key and scenario ID to that real Test key.
-- Save mappings in `.ai-agents/workflow/xray-test-mappings.json` using this structure:
+## 3. Record the keys in the Xray report
+- Write `.ai-agents/workflow/reports/<STORY_KEY>-xray.md` with one line per scenario: `- <scenario ID>: <XRAY_KEY> - <summary>`.
+- Write the report after each created key, so a failed link never loses a key.
+- Do not invent keys. If a scenario has no key or more than one, stop and report it.
 
-```json
-{
-  "PTR-30": {
-    "1.3": "PTR-87"
-  }
-}
-```
+## 4. Rename the spec titles (after approval)
+- Show the exact title change for each spec test before editing. Only after the human approves, change the title.
+- Before: `PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in`
+- After: `PTR-45 - should show the dashboard when a valid user logs in`
+- Find the test by its `// scenario: <ID>` comment. Change only the title string. Do not change steps, expected results or any other code.
+- The `// scenario: <ID>` comment stays.
 
-- Preserve mappings for other stories when updating the file. Do not invent keys or replace an existing mapping without review and approval.
-- Keep each Playwright title as `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`; do not put Xray keys in titles or change test code for key assignment.
-- Ensure every generated scenario being reported as automated has one unambiguous mapping. If the mapping or scenario ID is missing or ambiguous, stop and report it.
-
-## 4. Update the reviewed mapping
-- Record every scenario ID and its reused or newly created Xray Test key in the Xray integration report and the plan's traceability section.
-- Update `.ai-agents/workflow/xray-test-mappings.json` with the same reviewed mappings; CI uses this file to associate JUnit results with Xray Tests.
+## 5. Record the traceability
+- Record every scenario ID and its reused or newly created Xray Test key in the Xray report and the plan's traceability section.
 - Keep coverage evidence and the human-approved disposition; do not overwrite the original scenario definitions.
 - Do not create a Test Execution by default. CI imports JUnit results to Xray; create a separate execution only when the human explicitly requests and approves it.
 
@@ -135,8 +130,8 @@ Only when the human explicitly requests a separate Test Execution, create one to
 - Successfully created: <number>
 - Failed: <number>
 - Scenario-to-key mapping: <scenario ID → Xray Test key, with reused/created status>
-- Playwright titles changed: No
-- Mapping file updated: <path>
+- Spec titles renamed: <number, after approval, or 0>
+- Xray report: <path>
 - Unresolved scenarios: <IDs and reason, or none>
 
 ## Updated Test Plan

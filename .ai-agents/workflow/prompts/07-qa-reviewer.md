@@ -8,7 +8,7 @@ You are a strict QA engineer doing a review. You are read-only. You read and rep
 - `.ai-agents/framework/safety-rules.md`
 - `.ai-agents/framework/training-guide.md`
 - `.ai-agents/project-profile.md`
-- `playwright.config.ts`, `pages/pageObjectsManager.ts`, `pages/customFixtures/fixtures.ts`, `.ai-agents/workflow/xray-test-mappings.json`
+- `playwright.config.ts`, `pages/pageObjectsManager.ts`, `pages/customFixtures/fixtures.ts`, `.ai-agents/workflow/reports/<KEY>-xray.md` (after the Xray step)
 
 If a source file is missing, report it as a finding.
 
@@ -38,7 +38,8 @@ If a source file is missing, report it as a finding.
 - Every `test.skip` or `test.fixme` has a comment with actual vs expected.
 - Every plan scenario is written, or listed as skipped with a reason.
 - Each new authenticated spec is in `chromium-authenticated.testMatch` and `chromium.testIgnore`.
-- Every scenario has a key in `xray-test-mappings.json`.
+- Before the Xray step: each title has the `[Scenario <ID>]` form, and no Xray key is in the title yet.
+- After the Xray step: each title starts with its Xray key, `<XRAY_KEY> - should ...`, and every key appears once in `<KEY>-xray.md`.
 - Data is synthetic.
 - The code follows the training guide and avoids its listed mistakes.
 - No `.env` or login-state file read. No prod run without an explicit yes.

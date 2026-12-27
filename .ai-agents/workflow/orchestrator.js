@@ -471,9 +471,9 @@ async function main() {
     logStep(7, 'Xray Integration');
     logInfo('The xray-integration agent will reuse reviewed existing Test keys and create only approved missing Tests.');
     logInfo(`It must use the reviewed coverage report: ${coverageReportFile}`);
-    logInfo('It will save approved Xray keys in the mapping file while keeping Playwright titles unchanged.');
-    const xrayMappingFile = path.join(WORKFLOW_DIR, 'xray-test-mappings.json');
-    logInfo(`Required CI mapping file: ${xrayMappingFile}`);
+    logInfo('It will record the Xray keys in the Xray report. After approval, each spec title is renamed to start with its Xray key.');
+    const xrayReportFile = path.join(REPORTS_DIR, `${jiraKey}-xray.md`);
+    logInfo(`Required Xray report: ${xrayReportFile}`);
 
     const xrayRunApproved = await requestApproval('Ready to run xray-integration?');
     if (!xrayRunApproved) {
@@ -490,13 +490,13 @@ async function main() {
       logWarning('Workflow cancelled by user');
       process.exit(0);
     }
-    if (!fs.existsSync(xrayMappingFile)) {
-      logError(`Xray mapping file not found: ${xrayMappingFile}`);
+    if (!fs.existsSync(xrayReportFile)) {
+      logError(`Xray report not found: ${xrayReportFile}`);
       process.exit(1);
     }
     workflowState.steps.xray = {
       status: 'completed',
-      output: xrayMappingFile
+      output: xrayReportFile
     };
 
     // Step 7: Final Instructions
