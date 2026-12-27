@@ -694,7 +694,7 @@ npx playwright test --list
 
 The flow has two title stages:
 
-1. **Before Xray:** the generated title is `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`, for example `PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in`.
+1. **Before Xray:** the generated title is `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`, for example `<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in`.
 2. **After Xray creates the test:** Xray returns a key, and the title is renamed (after approval) to `<XRAY_KEY> - should <behaviour> when <condition>`, for example `PTR-45 - should show the dashboard when a valid user logs in`. The `// scenario: <ID>` comment stays in the spec.
 
 `3-Upload_xray.js` reads the Xray key from the start of each title. It stops without uploading if a title still has `[Scenario …]`, if a title key equals the story key, or if two tests share a key. The story key is optional: pass it as the `story_key` input when you run the workflow, or set `XRAY_STORY_KEY`. Without it, the story-key guard is skipped and a warning is printed.

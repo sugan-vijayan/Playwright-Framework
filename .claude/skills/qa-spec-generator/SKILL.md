@@ -1,6 +1,6 @@
 ---
 name: qa-spec-generator
-description: Stage 3 of the QA workflow. Requires the approved plan and the explorer report (stage 2 done in the status file). Writes Playwright specs, runs them, records the result in the status file, and calls the healer only if a spec fails. Use for example /qa-spec-generator PTR-30 qaGe2.
+description: Stage 3 of the QA workflow. Requires the approved plan and the explorer report (stage 2 done in the status file). Writes Playwright specs, runs them, records the result in the status file, and calls the healer only if a spec fails. Use for example /qa-spec-generator <STORY_KEY> qaGe2.
 disable-model-invocation: true
 argument-hint: "<STORY-KEY> [qaGe1|qaGe2|staging]"
 ---
@@ -33,7 +33,7 @@ Follow `.ai-agents/framework/safety-rules.md`, `.ai-agents/framework/test-strate
 5. **Register authenticated specs.** Add each new authenticated spec to `chromium-authenticated.testMatch` and `chromium.testIgnore` in `playwright.config.ts`. Show the diff and wait for approval.
 5a. **Review the specs (automatic, read-only).** Once the specs and config are written, run the `qa-reviewer` subagent on the `specs` gate for `<KEY>`. Show its full report. Do not fix anything yet. Ask the human for permission before changing any file or running the tests. Fixes go back through step 3 or 5 for approval.
 6. **Choose the run scope.** Ask the human to pick one, do not choose for them:
-   - a specific story (all tests with the story key, e.g. `PTR-30`)
+   - a specific story (all tests with the story key, e.g. `<STORY_KEY>`)
    - a specific test (one scenario ID or title)
    - smoke (`@smoke`)
    - regression (`@regression`)

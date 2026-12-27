@@ -38,7 +38,7 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 - Tags are added in the test options: { tag: '@smoke' }
 
 ### Test Naming
-- Always format each title as "<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>" (for example, "PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in"), before Xray creates the test. After Xray creates it, the title is renamed to `<XRAY_KEY> - should ...` (approved rename step; see 06-xray-integration.md).
+- Always format each title as "<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>" (for example, "<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in"), before Xray creates the test. After Xray creates it, the title is renamed to `<XRAY_KEY> - should ...` (approved rename step; see 06-xray-integration.md).
 - Do not add an Xray key to the title yourself. Only the approved rename step in 06-xray-integration.md changes the title, to `<XRAY_KEY> - should ...`.
 - Keep the `// scenario: <ID>` comment above the test; the rename step uses it. Never guess or predict Xray keys.
 - Use descriptive names that explain what is being tested

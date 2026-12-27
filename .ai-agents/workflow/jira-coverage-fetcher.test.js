@@ -1,3 +1,6 @@
+// Sample story keys below (EXAMPLE-1) are test fixtures only.
+// The fetcher reads the real story key from the command line and never uses these values.
+// Xray Test keys PTR-29, PTR-37 and PTR-38 below are also sample data, not real Tests.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
@@ -10,13 +13,13 @@ const {
 } = require("./jira-coverage-fetcher");
 
 test("validateIssueKey accepts Jira keys and rejects unsafe values", () => {
-  assert.equal(validateIssueKey("ptr-30"), "PTR-30");
-  assert.throws(() => validateIssueKey("../PTR-30"));
+  assert.equal(validateIssueKey("example-1"), "EXAMPLE-1");
+  assert.throws(() => validateIssueKey("../EXAMPLE-1"));
 });
 
 test("getLinkedIssueReferences collects inward and outward Test links", () => {
   const references = getLinkedIssueReferences({
-    key: "PTR-30",
+    key: "EXAMPLE-1",
     fields: {
       issuelinks: [
         {
@@ -86,7 +89,7 @@ test("getTestsCoveringRequirement matches the Xray coverage relationship", () =>
       {
         jira: { key: "PTR-37" },
         coverableIssues: {
-          results: [{ jira: { key: "PTR-30" } }],
+          results: [{ jira: { key: "EXAMPLE-1" } }],
         },
       },
       {
@@ -96,7 +99,7 @@ test("getTestsCoveringRequirement matches the Xray coverage relationship", () =>
         },
       },
     ],
-    "PTR-30",
+    "EXAMPLE-1",
   );
 
   assert.deepEqual(matches, [
@@ -111,7 +114,7 @@ test("getTestsCoveringRequirement matches the Xray coverage relationship", () =>
 test("coverage report leaves verdicts for review and includes Xray steps", () => {
   const report = buildCoverageReport(
     {
-      key: "PTR-30",
+      key: "EXAMPLE-1",
       summary: "My Leave",
       jiraLinkedTestCount: 0,
       coverageTestCount: 1,

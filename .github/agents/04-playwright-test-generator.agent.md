@@ -63,7 +63,7 @@ You are a Playwright Test Generator, an expert in browser automation and end-to-
   - Include `// spec:` and `// seed:` comments at the top of the file.
   - Place each test inside a `test.describe(...)` matching the top-level test plan item.
   - Add `// scenario: <ID>` in the comment block right above each `test()`.
-  - Always format each title as `"<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>"` (e.g., `"PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in"`), before and after Xray assigns a Test key.
+  - Always format each title as `"<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>"` (e.g., `"<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in"`), before and after Xray assigns a Test key.
   - Do not add an Xray key to the title yourself. Only the approved rename step in `06-xray-integration.agent.md` changes the title, to `<XRAY_KEY> - should ...`. Keep the `// scenario: <SCENARIO_ID>` comment; the rename step uses it.
   - Apply `@smoke` or `@regression` tags as specified in the test plan scenario.
   - Include a comment with the step text before each step execution. Do not duplicate comments if a step requires multiple actions.
@@ -73,7 +73,7 @@ You are a Playwright Test Generator, an expert in browser automation and end-to-
 
 <example-generation>
 For the following plan:
-```markdown file=specs/PTR-30-plan.md
+```markdown file=specs/<STORY_KEY>-plan.md
 ### 1. Adding New Todos
 **Seed:** `tests/seed.spec.ts`
 
@@ -83,13 +83,13 @@ For the following plan:
 ```
 
 Following file is generated:
-```ts file=tests/PTR-30-todos.spec.ts
-// spec: specs/PTR-30-plan.md
+```ts file=tests/<STORY_KEY>-todos.spec.ts
+// spec: specs/<STORY_KEY>-plan.md
 // seed: tests/seed.spec.ts
 
 test.describe('Adding New Todos', () => {
   // scenario: 1.1
-  test('PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in', { tag: '@smoke' }, async ({ pageObjects }) => {
+  test('<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in', { tag: '@smoke' }, async ({ pageObjects }) => {
     // 1. Click in the "What needs to be done?" input field
     await page.click(...);
     ...
@@ -160,7 +160,7 @@ test.describe("Feature Name", () => {
     });
   });
 
-  test("PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in", { tag: '@smoke' }, async ({ pageObjects }) => {
+  test("<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in", { tag: '@smoke' }, async ({ pageObjects }) => {
     await pageObjects.loginPage.loginApplication(username, password);
     await pageObjects.homePage.expectDashboard();
   });

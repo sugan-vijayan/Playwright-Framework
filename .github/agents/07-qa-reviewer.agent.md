@@ -35,7 +35,7 @@ The story key and the gate:
 - No Xray key appears in a scenario title.
 
 ## Gate: specs
-- Structure: each test is inside `test.describe`, has a `// scenario: <ID>` comment, and its title matches `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>` exactly. A title missing the story key, the scenario ID, the `should` wording, or the `when` condition is a major finding. Example of a passing title: `PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in`.
+- Structure: each test is inside `test.describe`, has a `// scenario: <ID>` comment, and its title matches `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>` exactly. A title missing the story key, the scenario ID, the `should` wording, or the `when` condition is a major finding. Example of a passing title: `<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in`.
 - Imports: `test` comes from `pages/customFixtures/fixtures`, never `@playwright/test`. `ENVs` comes from `Utlity-Helpers/env`.
 - Page objects: tests use the `pageObjects` fixture. No raw `page.locator` or `page.getByRole` in test files.
 - New page objects extend `BasePage`, are registered in `pageObjectsManager.ts`, and do not duplicate an existing one.

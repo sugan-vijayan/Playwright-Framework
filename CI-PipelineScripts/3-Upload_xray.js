@@ -16,7 +16,7 @@ function getXmlAttribute(attributes, name) {
   return match ? match[2] : undefined;
 }
 
-// Only the test title is used. The describe block (for example "PTR-30 My Leave") is ignored.
+// Only the test title is used. The describe block (for example "<STORY_KEY> My Leave") is ignored.
 function getTestTitle(junitName) {
   const segments = junitName.split(JUNIT_NAME_SEPARATOR);
   return segments[segments.length - 1].trim();

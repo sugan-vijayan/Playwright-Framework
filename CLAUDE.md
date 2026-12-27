@@ -31,7 +31,7 @@ To pick an environment for a direct `npx` run, set `test_env` (`qaGe1`, `qaGe2`,
 
 **Auth.** `global-setup.ts` runs before every test run, including runs of unauthenticated specs, so admin credentials are always required. It reuses or creates `Utlity-Helpers/StorageStateAuth/orangehrm-auth-<env>.json`. It launches its own browser, so config `use` and timeout settings do not apply to it. `auth-hooks.ts` is currently unused.
 
-**Projects.** `chromium` runs with a fresh context; `chromium-authenticated` injects the saved admin session. Membership is by filename in `playwright.config.ts`: a new authenticated spec must be added to both `chromium-authenticated.testMatch` and `chromium.testIgnore`, otherwise it runs logged out (`PTR-30-*` is already matched, though `testIgnore` names only the exact PTR-30 file).
+**Projects.** `chromium` runs with a fresh context; `chromium-authenticated` injects the saved admin session. Membership is by exact filename in `playwright.config.ts`: a new authenticated spec (for example `<KEY>-<name>.spec.ts`) must be added to both `chromium-authenticated.testMatch` and `chromium.testIgnore`, otherwise it runs logged out. No glob matches story specs by prefix, so each file is listed explicitly.
 
 `playwright.mcp.config.ts` is a separate config for the Playwright test MCP server (`.vscode/mcp.json`): one `chromium` project that is always authenticated.
 

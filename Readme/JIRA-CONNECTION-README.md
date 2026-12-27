@@ -80,10 +80,10 @@ An administrator can provide an approved integration for team use. This may be a
 Run the lookup from the repository root with:
 
 ```sh
-npm run jira:coverage -- PTR-30
+npm run jira:coverage -- <STORY_KEY>
 ```
 
-The report is written to `.ai-agents/workflow/reports/PTR-30-xray-coverage.md`. Review it locally for confidential test data before sharing it. The script does not create, edit, or link Jira/Xray issues; it leaves coverage verdicts for human review.
+The report is written to `.ai-agents/workflow/reports/<STORY_KEY>-xray-coverage.md`. Review it locally for confidential test data before sharing it. The script does not create, edit, or link Jira/Xray issues; it leaves coverage verdicts for human review.
 
 ## Suggested coverage review output
 

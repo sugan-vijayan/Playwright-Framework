@@ -30,12 +30,12 @@ npm run qa:workflow
 ### Step 2: Jira Story Analysis
 
 **Terminal asks:** `Auto-fetch story from Jira using API? (yes/no)`
-# if vscode - after selecting the agent, type: "Analyze PTR-30 for environment qaGe2" and press Enter.
-# in devin - type @01-jira-story-analyzer.md and type "Analyze PTR-30 for environment qaGe2."
+# if vscode - after selecting the agent, type: "Analyze <STORY_KEY> for environment qaGe2" and press Enter.
+# in devin - type @01-jira-story-analyzer.md and type "Analyze <STORY_KEY> for environment qaGe2."
 # or 
- Analyze PTR-30 for environment qaGe2.
- Read .ai-agents/workflow/reports/PTR-30-jira-story.md
- Save the full report to .ai-agents/workflow/reports/PTR-30-analyzer.md
+ Analyze <STORY_KEY> for environment qaGe2.
+ Read .ai-agents/workflow/reports/<STORY_KEY>-jira-story.md
+ Save the full report to .ai-agents/workflow/reports/<STORY_KEY>-analyzer.md
 
 **Option A: Auto-Fetch (Recommended)**
 - Type: `yes`

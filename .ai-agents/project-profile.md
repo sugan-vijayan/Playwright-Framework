@@ -43,8 +43,8 @@ Only this file changes when the project changes. The strategy, agents, skills an
 - Note: `chromium-authenticated` only matches the authenticated specs. For a scope that also includes logged-out specs, drop `--project` and check the output.
 
 ## Tracking
-- Jira project key: `PTR` (story keys like `PTR-30`)
-- Story key: given per run (for example `PTR-30` in one run, another key next time). Never stored in this file.
+- Jira project key: `PTR` (story keys look like `PTR-<number>`)
+- Story key: given per run (the `<STORY_KEY>` placeholder; each run uses the key of the story being tested). Never stored in this file.
 - Xray create: `npm run xray:create-dry-run -- <STORY_KEY>`, then `npm run xray:create -- <STORY_KEY> --create`. Human-approved.
 - Xray keys go into the spec titles after creation (`<XRAY_KEY> - should ...`). The CI upload reads them and needs `XRAY_STORY_KEY` (optional workflow input `story_key`).
 

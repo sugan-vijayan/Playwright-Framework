@@ -110,7 +110,7 @@ Only when the human explicitly requests a separate Test Execution, create one to
 
 ## 4. Rename the spec titles (after approval)
 - Show the exact title change for each spec test before editing. Only after the human approves, change the title.
-- Before: `PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in`
+- Before: `<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in`
 - After: `PTR-45 - should show the dashboard when a valid user logs in`
 - Find the test by its `// scenario: <ID>` comment. Change only the title string. Do not change steps, expected results or any other code.
 - The `// scenario: <ID>` comment stays.

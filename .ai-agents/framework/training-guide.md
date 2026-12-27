@@ -32,7 +32,7 @@ test.describe("Feature Name", () => {
     });
   });
 
-  test("PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in", { tag: '@smoke' }, async ({ pageObjects }) => {
+  test("<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in", { tag: '@smoke' }, async ({ pageObjects }) => {
     // Use page objects, NOT raw Playwright locators
     await pageObjects.loginPage.loginApplication(username, password);
     await pageObjects.homePage.expectDashboard();
@@ -60,7 +60,7 @@ test('some test', async ({ page }) => {
 2. **Page Objects**: ALWAYS use `pageObjects` fixture, never raw `page` locators
 3. **Navigation**: Use `ENVs.LOGIN_URL`, `ENVs.DASHBOARD_URL` from env.ts
 4. **Tags**: Use `{ tag: '@smoke' }` or `{ tag: '@regression' }`
-5. **Test Titles**: Use `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`, for example "PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in". After Xray creates the test, the title becomes `<XRAY_KEY> - should <behaviour> when <condition>`, for example "PTR-45 - should show the dashboard when a valid user logs in". The story key is never fixed; it is given per run.
+5. **Test Titles**: Use `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`, for example "<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in". After Xray creates the test, the title becomes `<XRAY_KEY> - should <behaviour> when <condition>`, for example "PTR-45 - should show the dashboard when a valid user logs in". The story key is never fixed; it is given per run.
 6. **Complete Scenario Coverage**: Automate EVERY scenario (`@smoke` and `@regression`) listed in `<JIRA_KEY>-plan.md`—never stop after generating a single scenario.
 
 

@@ -144,7 +144,7 @@ function findSpecScenarioTitles(specDirectory) {
 
 /**
  * Xray summary = the spec title without the planning prefix.
- * "PTR-30 [Scenario 1.1] - should show X" -> "should show X"
+ * "<STORY_KEY> [Scenario 1.1] - should show X" -> "should show X"
  */
 function toXraySummary(title, storyKey, scenarioId) {
   const prefix = `${storyKey} [Scenario ${scenarioId}] - `;
@@ -364,7 +364,7 @@ async function main() {
   const rawStoryKey = args[0] || process.env.XRAY_STORY_KEY;
   if (!rawStoryKey) {
     throw new Error(
-      "Pass the story key, for example: npm run xray:create -- PTR-30 --create",
+      "Pass the story key, for example: npm run xray:create -- <STORY_KEY> --create",
     );
   }
   const storyKey = validateIssueKey(rawStoryKey);

@@ -1,3 +1,4 @@
+// Keys in this file (PTR-1 story, PTR-45 to PTR-149) are sample data. ABC-146 and PTR-ABC are deliberately invalid to test rejection.
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
@@ -15,26 +16,26 @@ const {
 test("reads scenario titles from spec comments", () => {
   const spec = [
     "// scenario: 1.1",
-    'test("PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in", { tag: "@smoke" }, async () => {});',
+    'test("PTR-1 [Scenario 1.1] - should show the dashboard when a valid user logs in", { tag: "@smoke" }, async () => {});',
     "// scenario: 1.2",
-    "test('PTR-30 [Scenario 1.2] - should open the leave list when Leave is clicked', async () => {});",
+    "test('PTR-1 [Scenario 1.2] - should open the leave list when Leave is clicked', async () => {});",
   ].join("\n");
 
-  const scenarios = parseSpecScenarioTitles(spec, "PTR-30.spec.ts");
+  const scenarios = parseSpecScenarioTitles(spec, "PTR-1.spec.ts");
 
   assert.equal(
     scenarios.get("1.1").title,
-    "PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in",
+    "PTR-1 [Scenario 1.1] - should show the dashboard when a valid user logs in",
   );
-  assert.equal(scenarios.get("1.2").title, "PTR-30 [Scenario 1.2] - should open the leave list when Leave is clicked");
+  assert.equal(scenarios.get("1.2").title, "PTR-1 [Scenario 1.2] - should open the leave list when Leave is clicked");
 });
 
 test("rejects a scenario ID used twice in one spec", () => {
   const spec = [
     "// scenario: 1.1",
-    'test("PTR-30 [Scenario 1.1] - should a when b", async () => {});',
+    'test("PTR-1 [Scenario 1.1] - should a when b", async () => {});',
     "// scenario: 1.1",
-    'test("PTR-30 [Scenario 1.1] - should c when d", async () => {});',
+    'test("PTR-1 [Scenario 1.1] - should c when d", async () => {});',
   ].join("\n");
 
   assert.throws(() => parseSpecScenarioTitles(spec, "x.spec.ts"), /appears twice/);
@@ -42,15 +43,15 @@ test("rejects a scenario ID used twice in one spec", () => {
 
 test("removes the planning prefix to make the Xray summary", () => {
   assert.equal(
-    toXraySummary("PTR-30 [Scenario 1.1] - should show the dashboard when a valid user logs in", "PTR-30", "1.1"),
+    toXraySummary("PTR-1 [Scenario 1.1] - should show the dashboard when a valid user logs in", "PTR-1", "1.1"),
     "should show the dashboard when a valid user logs in",
   );
-  assert.equal(toXraySummary("PTR-30 [Scenario 2.1] - should x", "PTR-30", "1.1"), null);
+  assert.equal(toXraySummary("PTR-1 [Scenario 2.1] - should x", "PTR-1", "1.1"), null);
 });
 
 test("reads keys already created on an earlier run", () => {
   const report = [
-    "# Xray Integration Report: PTR-30",
+    "# Xray Integration Report: PTR-1",
     "",
     "## Scenario keys",
     "",
@@ -110,7 +111,7 @@ test("parses scenario plan IDs and tags", () => {
 test("builds an Xray Test definition", () => {
   const definition = buildTestDefinition({
     projectKey: "PTR",
-    storyKey: "PTR-30",
+    storyKey: "PTR-1",
     id: "1.1",
     summary: "should show the dashboard when a valid user logs in",
     name: "Navigate from Dashboard",
@@ -124,7 +125,7 @@ test("builds an Xray Test definition", () => {
   assert.equal(definition.fields.summary, "should show the dashboard when a valid user logs in");
   assert.equal(definition.fields.issuetype.name, "Test");
   assert.deepEqual(definition.fields.labels, ["smoke"]);
-  assert.match(definition.fields.description, /Story: PTR-30/);
+  assert.match(definition.fields.description, /Story: PTR-1/);
   assert.match(definition.fields.description, /Scenario: 1\.1/);
 });
 

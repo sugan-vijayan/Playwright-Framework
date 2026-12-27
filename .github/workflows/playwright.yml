@@ -23,7 +23,7 @@ on:
           - "@sanity"
         default: all
       story_key:
-        description: Jira story key for the Xray upload, for example PTR-30 (optional; enables the story-key guard)
+        description: Jira story key for the Xray upload, for example <STORY_KEY> (optional; enables the story-key guard)
         required: false
         type: string
         default: ""
