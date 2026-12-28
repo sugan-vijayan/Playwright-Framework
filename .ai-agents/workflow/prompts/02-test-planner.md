@@ -48,6 +48,14 @@ Save the plan to `.ai-agents/workflow/plans/<STORY_KEY>-plan.md`. Use clear head
 - Load considerations where the story implies volume
 - Baseline expectations. If no baseline is given, write "Not provided".
 
+### Malicious-User Scenarios - Tag as @regression
+Think like a malicious user when designing scenarios, but only for internal checks of the application under test: abuse, authorization, boundary and injection cases. Write them as test cases tagged @regression. Strict limits:
+- Only the approved test environments (qaGe1, qaGe2, staging). Never plan these against prod.
+- Only the application's own pages, forms, roles and data. No external hosts, third-party services, scanning, brute force, denial of service or data extraction.
+- Each case checks an expected safe behaviour (for example, input is rejected, or a role without permission is denied). Use standard, benign probe values only. Do not plan exploit chains or payload lists.
+- Synthetic data only.
+- Anything outside these limits is out of scope. Do not plan it. List it under Open questions for the human.
+
 ## Test Plan Structure
 
 ### Plan Header (all sections required, in this order)
