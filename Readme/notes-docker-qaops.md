@@ -134,7 +134,9 @@ flowchart LR
    .\run-tests.ps1 -Env qaGe2 -Tag @smoke
    .\run-tests.ps1 -Env qaGe1 -Tag @regression
    .\run-tests.ps1                      # qaGe2, full suite
+   .\run-tests.ps1 -Env qaGe1 -Tag '@smoke' -Spec tests/01Loginpage.spec.ts   # one spec file
    ```
+   Quote the tag in PowerShell (`'@smoke'`). Without quotes, PowerShell reads `@smoke` as a variable splat and the tag becomes empty.
 4. Wait for the run to finish. The console shows the test results.
 5. Open the report: `docker-reports\html\index.html`.
 
@@ -151,6 +153,7 @@ flowchart LR
    ./run-tests.sh qaGe2 @smoke
    ./run-tests.sh qaGe1 @regression
    ./run-tests.sh                        # qaGe2, full suite
+   ./run-tests.sh qaGe1 @smoke tests/01Loginpage.spec.ts   # one spec file
    ```
 5. Open the report: `docker-reports/html/index.html`.
 
@@ -186,6 +189,20 @@ docker run --rm \
 - `-e TEST_TAG=...`: choose the tag. `all` means no filter.
 - `--mount ... playwright-report` and `test-results`: copy the reports to your machine.
 
+**Mac (Terminal) version of the manual run with one spec file:**
+```sh
+docker run --rm \
+  --mount "type=bind,source=$PWD/environmentConfig/.env.local,target=/app/environmentConfig/.env.local,readonly" \
+  -e "test_env=qaGe1" \
+  -e "TEST_TAG=all" \
+  --mount "type=bind,source=$PWD/docker-reports/html,target=/app/playwright-report" \
+  --mount "type=bind,source=$PWD/docker-reports/test-results,target=/app/test-results" \
+  orangehrm-playwright-tests \
+  npx playwright test tests/01Loginpage.spec.ts
+```
+- On Mac, `$PWD` is the repo folder, and each line ends with a backslash `\` (not a PowerShell backtick).
+- `@smoke` needs no quotes in Terminal. The quotes are only needed in PowerShell.
+
 **Useful checks and cleanup:**
 
 | Task | Command |
@@ -194,7 +211,12 @@ docker run --rm \
 | List running containers | `docker ps` |
 | Delete the image (frees about 3.8 GB) | `docker rmi orangehrm-playwright-tests` |
 | Delete old stopped containers | `docker container prune` |
+| Delete old build records | Docker Desktop, Builds view: click the trash icon in the Actions column of the row |
+| Delete the build cache (next build is slower) | `docker builder prune` (Docker asks for confirmation) |
+| Delete old untagged images left by earlier builds | `docker image prune` |
 | Delete the reports | Delete the `docker-reports` folder |
+
+The current `orangehrm-playwright-tests` image is tagged, so the image prune commands keep it. These cleanup commands are the same on Windows PowerShell and Mac Terminal.
 
 **What stays after a run:**
 - The **container** is deleted automatically.

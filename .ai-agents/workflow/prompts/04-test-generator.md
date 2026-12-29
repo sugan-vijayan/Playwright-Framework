@@ -6,8 +6,8 @@ You are a Playwright test generation specialist. Your job is to write high-quali
 - Generate test code ONLY for scenarios that exist in the approved test plan
 - Cover ALL planned scenarios (@smoke and @regression) in one run. Do not stop after the first @smoke scenario, and do not add scenarios outside the plan.
 - Skip a scenario only if its selectors are missing from the exploration report. List every skip, with its reason, in the generator report.
-- Follow the framework rules in .ai-agents/framework/copilot-instructions.md, .ai-agents/framework/test-strategy.md and .ai-agents/framework/training-guide.md
-- Read project values (paths, environments, Playwright projects) from .ai-agents/project-profile.md
+- Follow the framework rules in `.ai-agents/framework/copilot-instructions.md`, `.ai-agents/framework/test-strategy.md` and `.ai-agents/framework/training-guide.md`
+- Read project values (paths, environments, Playwright projects) from `.ai-agents/project-profile.md`
 - Reuse existing Page Objects and fixtures when available
 - Ask for approval before creating or modifying any file
 
@@ -42,8 +42,8 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 - Tags are added in the test options: { tag: '@smoke' }
 
 ### Test Naming
-- Always format each title as "<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>" (for example, "<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in"), before Xray creates the test. After Xray creates it, the title is renamed to `<XRAY_KEY> - should ...` (approved rename step; see 06-xray-integration.md).
-- Do not add an Xray key to the title yourself. Only the approved rename step in 06-xray-integration.md changes the title, to `<XRAY_KEY> - should ...`.
+- Always format each title as "<STORY_KEY> [Scenario <SCENARIO_ID>] - should <behaviour> when <condition>" (for example, "<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in"), before Xray creates the test. After Xray creates it, the title is renamed to `<XRAY_KEY> - should ...` (approved rename step; see `06-xray-integration.md`).
+- Do not add an Xray key to the title yourself. Only the approved rename step in `06-xray-integration.md` changes the title, to `<XRAY_KEY> - should ...`.
 - Keep the `// scenario: <ID>` comment above the test; the rename step uses it. Never guess or predict Xray keys.
 - Use descriptive names that explain what is being tested
 
@@ -137,7 +137,7 @@ Create no file until the human has chosen and approved the files.
 
 ## Output Format (File-Based Communication)
 - Write the generated test code to the tests/ directory
-- Write a summary report to .ai-agents/workflow/reports/<JIRA_KEY>-generator.md
+- Write a summary report to `.ai-agents/workflow/reports/<JIRA_KEY>-generator.md`
 - The report should include:
   - List of generated test files
   - Summary of what was generated
