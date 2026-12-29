@@ -9,9 +9,10 @@ Follow `.ai-agents/workflow/prompts/05-playwright-test-healer.md` exactly. It ho
 # Claude Code steps
 
 ## Preconditions (check first, stop if not met)
-- The latest stage 3 result must list failing tests. If `reports/<KEY>-status.md` shows `stage 3: all passed`, stop and say the healer is not needed.
+- Read the most recent `stage 3:` line in `reports/<KEY>-status.md`, the last one in the file. Ignore `stage 3 fix:` lines. If that line is `stage 3: all passed`, stop and say the healer is not needed. If it lists failures, continue. An older `all passed` line never overrides a newer failing run.
 - If there is no stage 3 result, stop and say: "Run `/qa-spec-generator <KEY> <env>` first."
 - After a fix is approved and re-run, append `- stage 3 fix: <passed> passed, <failed> failed (<date>)` to the status file. Ask before writing.
+- If that re-run covers the full scope of the stage 3 run (not just the healed test) and has 0 failed, also append `- stage 3: all passed (<date>)`. This is the line that opens the Xray gate.
 
 ## Tools
 - Use `test_run` and `test_debug` for the failing tests only. Use `browser_*` tools to inspect the failing page.

@@ -2,7 +2,7 @@
 name: qa-story-planner
 description: Stage 1 of the QA workflow. Requires the fetched Jira story file (reports/<KEY>-jira-story.md). Writes the analyzer report and the approved test plan (plans/<KEY>-plan.md), and records progress in the story status file. Use with a story key, for example /qa-story-planner <STORY_KEY> qaGe2.
 disable-model-invocation: true
-argument-hint: "<STORY-KEY> [qaGe1|qaGe2|staging]"
+argument-hint: "<STORY_KEY> [qaGe1|qaGe2|staging]"
 ---
 
 # QA Story Planner (Stage 1)

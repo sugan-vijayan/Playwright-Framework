@@ -137,11 +137,11 @@ You can also run the same command yourself in the terminal, after setting the en
 ## Step 8: Prepare the Xray step (stage 4)
 
 - Only run this after a fully green test run.
-- Type `/qa-xray-reporter <STORY-KEY>` with the story key for this run (for example `<STORY_KEY>`). The key is given per run, never stored.
-- Claude shows a dry run first (`npm run xray:create-dry-run -- <STORY-KEY>`). Review it.
-- You approve, then run the create step yourself: `npm run xray:create -- <STORY-KEY> --create`. Xray creates each test under the story, with the `should ...` text as the summary. Claude does not write to Xray by itself.
-- Output: `.ai-agents/workflow/reports/<STORY-KEY>-xray.md`, which lists each scenario and its Xray key.
-- Rename step: Claude shows each title change (`<STORY-KEY> [Scenario <ID>] - should ...` becomes `<XRAY-KEY> - should ...`). You approve it, then Claude makes the change. The `// scenario:` comment stays.
+- Type `/qa-xray-reporter <STORY_KEY>` with the story key for this run (for example `<STORY_KEY>`). The key is given per run, never stored.
+- Claude shows a dry run first (`npm run xray:create-dry-run -- <STORY_KEY>`). Review it.
+- You approve, then run the create step yourself: `npm run xray:create -- <STORY_KEY> --create`. Xray creates each test under the story, with the `should ...` text as the summary. Claude does not write to Xray by itself.
+- Output: `.ai-agents/workflow/reports/<STORY_KEY>-xray.md`, which lists each scenario and its Xray key.
+- Rename step: Claude shows each title change (`<STORY_KEY> [Scenario <ID>] - should ...` becomes `<XRAY_KEY> - should ...`). You approve it, then Claude makes the change. The `// scenario:` comment stays.
 - Upload: the CI run uploads results. Enter the story key in the optional `story_key` input when you start the workflow. The upload checks that every title starts with its Xray key and stops if any title is still unrenamed. Nothing uploads in that case.
 
 ## Step 9: Review and commit (you do this)
@@ -157,15 +157,15 @@ You can also run the same command yourself in the terminal, after setting the en
 |          Stage                    |       Needs before it runs           |     Adds to status file          |
 |-----------------------------------|--------------------------------------|----------------------------------|
 | Phase A: fetch story              | nothing                              | (story file only)                |
-| Stage 1: `/qa-story-planner`      | story file | `stage 1: plan approved`|
+| Stage 1: `/qa-story-planner`      | `reports/<STORY_KEY>-jira-story.md`  | `stage 1: plan approved`         |
 | Coverage: `npm run jira:coverage` | `plans/<STORY_KEY>-plan.md`               | (coverage report only)           |
 | Stage 2: `qa-app-explorer`        | `plans/<STORY_KEY>-plan.md`               | `stage 2: explorer report saved` |
-| Stage 3: `/qa-spec-generator`     | plan + explorer report               | `stage 3: <n> passed, <n> failed`|
-| Stage 3 fix: `qa-test-healer`     | failing tests from stage 3           | `stage 3 fix: ...` |
+| Stage 3: `/qa-spec-generator`     | plan + explorer report               | `stage 3: all passed` if 0 failed, else `stage 3: <n> passed, <n> failed` |
+| Stage 3 fix: `qa-test-healer`     | failing tests from stage 3           | `stage 3 fix: ...`, plus `stage 3: all passed` if the full re-run is green |
 | Stage 4: `/qa-xray-reporter`      | `stage 3: all passed` in status file | `stage 4: xray report saved` |
 
 - If a stage stops with "Run X first", run that step, then come back.
-- Only `stage 3: all passed` unlocks Xray. A failed run does not.
+- Only `stage 3: all passed` unlocks Xray. A failed run does not. The status file is append-only, so the last `stage 3:` line decides: an older `all passed` does not override a newer failing run.
 - Every file change still needs your approval. The status file is no exception.
 
 ## Golden rules for a beginner

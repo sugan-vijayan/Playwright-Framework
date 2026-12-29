@@ -10,7 +10,7 @@ Skills live in `.claude/skills/<name>/SKILL.md`. Agents live in `.claude/agents/
 - `description`: a one-line summary. Claude uses it to decide when to use the skill or agent, so it should say what it does and when to use it.
 - `tools` (agents only): the tools it may use. `qa-reviewer` has `Read, Grep, Glob`, so it can read and search but cannot edit.
 - `disable-model-invocation` (skills only): `true` means Claude cannot start the skill on its own. The user must type the `/name` command. `qa-xray-reporter` uses this.
-- `argument-hint` (skills only): shows what to type after the command, e.g. `<STORY-KEY>`.
+- `argument-hint` (skills only): shows what to type after the command, e.g. `<STORY_KEY>`.
 
 ## Body
 

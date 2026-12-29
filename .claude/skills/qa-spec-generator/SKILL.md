@@ -2,7 +2,7 @@
 name: qa-spec-generator
 description: Stage 3 of the QA workflow. Requires the approved plan and the explorer report (stage 2 done in the status file). Writes Playwright specs, runs them, records the result in the status file, and calls the healer only if a spec fails. Use for example /qa-spec-generator <STORY_KEY> qaGe2.
 disable-model-invocation: true
-argument-hint: "<STORY-KEY> [qaGe1|qaGe2|staging]"
+argument-hint: "<STORY_KEY> [qaGe1|qaGe2|staging]"
 ---
 
 # QA Spec Generator (Stage 3)
@@ -20,8 +20,11 @@ Follow `.ai-agents/framework/safety-rules.md`, `.ai-agents/framework/test-strate
 - `.ai-agents/workflow/reports/<KEY>-exploration.md` (from `qa-app-explorer`)
 
 ## Status file
-- After the run, append to `reports/<KEY>-status.md`: `- stage 3: <passed> passed, <failed> failed, <skipped> skipped (<date>)`. Ask before writing.
-- A line `stage 3: all passed` is what `/qa-xray-reporter` looks for.
+- After the run, append one line to `reports/<KEY>-status.md`, after approval:
+  - if `failed` is 0: `- stage 3: all passed (<date>)`
+  - otherwise: `- stage 3: <passed> passed, <failed> failed, <skipped> skipped (<date>)`
+- Skipped scenarios do not block `all passed`, but each skip must be listed with its reason in the summary.
+- The status file is append-only, so the last `stage 3:` line decides the gate. An older `all passed` never overrides a newer failing run. `stage 3: all passed` is the only pass line `/qa-xray-reporter` accepts. Never write it when any test failed, and never write it from a partial run (a single scenario or a single healed test). It must come from the full scope run in step 7.
 - After the spec review (step 5a), add `- review specs: <verdict> (<n> blockers, <n> major, <n> minor)`. Ask before writing.
 - Environment: default `qaGe2`. If `prod`, ask "Do you want to run in PROD?" and continue only on an explicit yes.
 
