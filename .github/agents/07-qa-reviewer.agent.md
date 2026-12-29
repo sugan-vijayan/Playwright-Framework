@@ -22,7 +22,7 @@ If a source file is missing, report it as a finding.
 
 ## Input
 - Story key
-- Gate: `plan` (review `.ai-agents/workflow/plans/<KEY>-plan.md` against the story's acceptance criteria) or `specs` (review the spec files named in `.ai-agents/workflow/reports/<KEY>-status.md` or in the generator report, against the plan and the explorer report)
+- Gate: `plan` (review `.ai-agents/workflow/plans/<KEY>-plan.md` against the story's acceptance criteria) or `specs` (review the spec files named by the human or in the generator report, against the plan and the explorer report)
 
 ## Checks
 ### Gate: plan

@@ -15,12 +15,15 @@ Read this first in `/qa-1-plan`, `/qa-2-automate`, `/qa-3-xray` and `qa-reviewer
 | File | Written by |
 |---|---|
 | `.ai-agents/workflow/reports/<KEY>-jira-story.md` | `npm run jira:story -- <KEY>` |
+| `.ai-agents/workflow/reports/<KEY>-readiness.md` | step 1 |
 | `.ai-agents/workflow/plans/<KEY>-plan.md` | step 1 |
 | `.ai-agents/workflow/reports/<KEY>-xray-coverage.md` | `npm run jira:coverage -- <KEY>`; step 1 fills in the verdicts |
 | `tests/`, `pages/`, `TestData/`, project lists in `playwright.config.ts` | step 2 |
+| `.ai-agents/workflow/reports/<KEY>-exploration.md` | step 2 |
+| `.ai-agents/workflow/reports/<KEY>-test-report.md` | step 2; step 3 fills in the Xray keys |
 | `.ai-agents/workflow/reports/<KEY>-xray.md` and spec titles | `npm run xray:publish -- <KEY>`, started by step 3 |
 
-A step writes only its own files. The reviewer writes nothing.
+A step writes only its own files. The reviewer writes nothing. The plan and reports are git-ignored because they hold Jira content; the lasting record is Jira and the spec titles.
 
 ## When to ask
 
@@ -29,6 +32,8 @@ Do these without asking: read files, write your own files, run read-only `jira:*
 Ask first, in one message with all questions together:
 - changing an existing page object method, a shared fixture, a helper, CI, or any other config
 - changing an expected result
+- adding `test.skip` or `test.fixme`
+- installing a package
 - anything written to Jira or Xray
 
 Never: delete files, commit, push, weaken an assertion, or edit another story's tests.
@@ -39,7 +44,6 @@ Ask only what the story, plan, code and app cannot answer. Give your recommended
 
 - Never open, print or copy `.env*` files or `Utlity-Helpers/StorageStateAuth/`. The npm scripts load what they need.
 - Never ask for, type or repeat a password, token or API key. If you see one, do not repeat it; tell the human where it is.
-- Synthetic data only.
 
 ## Login
 
@@ -53,8 +57,18 @@ Ask only what the story, plan, code and app cannot answer. Give your recommended
 - Locators: `getByRole`, `getByLabel`, `getByTestId`. No new XPath or long CSS chains.
 - URLs come from `Utlity-Helpers/env.ts`. No absolute URLs in specs.
 - No `waitForTimeout` or `networkidle`. Use web-first assertions.
-- Every test is independent and asserts a business outcome.
+- Every test asserts a business outcome, not only that a page loaded.
+- If an important element has no role, label or test id, list it in the exploration report so developers can add one.
+- API tests use the `request` fixture from `pages/customFixtures/fixtures`, not `page` or `pageObjects`. Assert the status, the fields that matter and the changed state, never the status alone. The API address comes from `Utlity-Helpers/env.ts`; if it is not there, ask which variable to use.
 - `test.skip` and `test.fixme` need a comment with actual and expected behaviour.
+
+## Test data
+
+- Synthetic data only. Never real customer or personal data.
+- Each test creates or chooses its own data, and does not depend on another test's result or order.
+- Give created data a unique name, so tests can run in parallel and again on a shared site.
+- Remove what the test created, also when the test fails. If the app does not allow that, say so in the plan.
+- Reuse `TestData/` and the existing fixtures before adding new data files.
 
 ## Test format
 
@@ -66,7 +80,40 @@ test("<STORY_KEY> [Scenario 1.1] - should <behaviour> when <condition>", { tag: 
 - One test per scenario, with the comment directly above `test(`. The scripts read both lines.
 - Step 3 replaces `<STORY_KEY> [Scenario 1.1]` with the real Xray key. Never guess a key: other people create Jira issues at the same time.
 
-## Smoke or regression
+## Priority and tag
 
-- `@smoke`: the main happy path, and a negative case whose failure would block users or expose data. Keep it small.
-- `@regression`: everything else, including boundary, edge and corner cases.
+Risk is likelihood x impact on the user or the business.
+
+| Priority | Meaning | Tag |
+|---|---|---|
+| P1 | The main journey, or a failure that blocks users, loses data, or shows data to the wrong person | `@smoke` |
+| P2 | An important rule or error path; users have a way around it | `@regression` |
+| P3 | Rare or low-impact cases | `@regression` |
+
+- Every test has exactly one tag. Keep smoke small, fast and stable.
+- Boundary, edge and corner cases are P2 or P3 unless their failure matches P1.
+
+## Security and misuse cases
+
+- Only on `qaGe1`, `qaGe2` and `staging`, never on `prod`. Only this application's own pages, roles and data.
+- Check that the app behaves safely: input is rejected or shown as text, and a role without permission is refused. Use harmless standard values.
+- No scanning, brute force, load or denial of service, data extraction, or other hosts. List such a need under open questions.
+
+## Accessibility
+
+For new or changed screens, check at least that controls have a role and a name, that the journey works with the keyboard, and that errors are shown as text. A full automated scan needs a new package, so ask first.
+
+## Defects
+
+An application defect is a result that differs from the story. Report it; never change a test to match it.
+
+| Severity | Meaning |
+|---|---|
+| Blocker | Users cannot continue, data is lost, or data is exposed |
+| Critical | A main function gives a wrong result with no way around it |
+| Major | A function is wrong, with a way around it |
+| Minor | Small effect, such as wording or layout |
+
+## Flaky tests
+
+A test that passes only on a retry is a defect in the test, the environment or the app. Find the cause. Do not raise a timeout or add a retry to hide it. If it cannot be fixed now, ask before using `test.fixme`, and record the reason and an owner.

@@ -92,11 +92,11 @@ function parsePlanScenarios(planText) {
 
   for (let index = 0; index < headings.length; index += 1) {
     const heading = headings[index];
-    const nextHeading = headings[index + 1];
     const sectionStart = heading.index + heading[0].length;
-    const sectionEnd = nextHeading ? nextHeading.index : planText.length;
+    // Ends at the next heading of any level, so the plan's closing tables never reach a Jira Test.
     const section = planText
-      .slice(sectionStart, sectionEnd)
+      .slice(sectionStart)
+      .split(/^#{1,4}\s/m)[0]
       .trim();
     const tagMatch = readPlanField(section, "Tag").match(
       /@(smoke|regression)\b/i,

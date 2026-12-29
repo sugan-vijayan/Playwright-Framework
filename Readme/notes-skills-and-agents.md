@@ -24,7 +24,7 @@ Skills live in `.claude/skills/<name>/SKILL.md`. Agents live in `.claude/agents/
 
 ## Markdown symbols
 
-- `` `text` `` (backticks): inline code. Marks file names, commands and literal values, e.g. `reports/<KEY>-status.md`.
+- `` `text` `` (backticks): inline code. Marks file names, commands and literal values, e.g. `reports/<KEY>-xray.md`.
 - ` ``` ` (triple backticks): a code block for multi-line commands or examples.
 - `#` and `##`: headings. `#` is the top level and `##` a sub-section. Headings split the file into sections the model and readers can find.
 - `**text**`: bold, for key words or step names such as `**Check coverage.**`.

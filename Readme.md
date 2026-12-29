@@ -1,5 +1,20 @@
 # Playwright Framework KT Guide
 
+## Quick start
+
+1. Install Node 24, then run `npm ci` and `npx playwright install chromium`.
+2. Put the Admin login for your environment in `environmentConfig/.env.local` (Git ignores this file). For qaGe2 the names are `QA_GE2_LOGIN_ADMIN_USERNAME` and `QA_GE2_LOGIN_ADMIN_PASSWORD`.
+3. Run the login tests: `npm run env:qaGe2`.
+4. Open the report: `npx playwright show-report`.
+5. Before you push, run `npm run check`.
+
+| To learn about | Read |
+|---|---|
+| Running tests on GitHub | [CI-CD-PIPELINE.md](CI-CD-PIPELINE.md) |
+| From a Jira story to tests with Claude | [claude-workflow.md](claude-workflow.md) |
+| Running in Docker | [Readme/notes-docker-qaops.md](Readme/notes-docker-qaops.md) |
+| How the framework works, file by file | The rest of this page |
+
 This repository contains a TypeScript Playwright Test framework for OrangeHRM end-to-end automation. It is designed to keep test code readable while centralizing environment configuration, credentials, browser session setup, page locators, test data, reporting, and CI/CD integration.
 
 The framework currently targets the OrangeHRM demo application. All environment URL files point to the same demo URLs today, but the structure supports separate QA, staging, and production endpoints.
@@ -31,7 +46,7 @@ Developer or CI
   │
   ├─ npm run env:<environment>          # one fixed spec per environment (CI path)
   ├─ npm run multiuser:<environment>    # interactive multi-user path
-  └─ npx playwright test <spec>         # direct/local path; test_env must be set
+  └─ npx playwright test <spec>         # direct/local path; test_env defaults to qaGe2
         │
         ▼
 cross-env / shell sets test_env
@@ -220,16 +235,19 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 - `CI-PipelineScripts/3-Upload_xray.js` — Reads the JUnit report, takes the Xray Test key from the start of each renamed title (`<XRAY_KEY> - should ...`), and imports results into Xray Cloud.
   - Why: maps Playwright results back to Jira/Xray test cases.
   - Used by: the `Import Playwright results into Xray` step in `playwright.yml`.
-- `CI-PipelineScripts/1-Report_mail.js` — Optional Microsoft Graph email reporter. The workflow step is currently commented out, so no email is sent.
-  - Why: can notify stakeholders by email if the workflow step is enabled later.
-  - Used by: the commented email step in `playwright.yml`; also exports helpers used by `2-Report_summary.js`.
+- `CI-PipelineScripts/1-Report_mail.js` — Builds the HTML email from `test-results/report.json`. The next workflow step sends it through Gmail.
+  - Why: tells stakeholders the result without opening GitHub.
+  - Used by: the `Build email report` step in `playwright.yml`; also exports helpers used by `2-Report_summary.js`.
+- `CI-PipelineScripts/4-Xray_comment.js` — Writes the run summary that is added as a Jira comment on the Test Execution.
+- `CI-PipelineScripts/4-create-xray-tests.js` — Creates Xray Tests for an approved plan, links them to the story and renames the spec titles.
+- `CI-PipelineScripts/5-Send_graph.js` — Sends the email through Microsoft 365 instead of Gmail. Not in use; its workflow step is commented out.
 - `.github/workflows/playwright.yml` — Main CI workflow for manual, nightly and PR runs, environment selection, test execution, Xray import, Jira comment, artifact upload, and summary.
   - Why: automates the standard `env:*` test path and reporting integrations.
   - Used by: GitHub Actions on pull request, nightly schedule, and manual workflow dispatch.
 - `.github/workflows/copilot-setup-steps.yml` — Bootstrap workflow that installs dependencies and Playwright browsers for Copilot/agent setup.
   - Why: prepares the repository environment for AI/Copilot-assisted work.
   - Used by: GitHub Actions/Copilot setup steps.
-- `.github/agents/` — Optional GitHub Copilot Playwright planner/generator/healer agent definitions. They are not part of the normal test runtime.
+- `.github/agents/` — The older GitHub Copilot agent definitions, separate from the Claude workflow. They are not part of the normal test runtime.
   - Why: supports AI-assisted test planning, generation, and failure healing.
   - Used by: GitHub Copilot/agent tooling when enabled.
 - `.vscode/mcp.json` — Configures the Playwright test MCP server for IDE/AI-assisted test work.
@@ -238,9 +256,6 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 - `Certificates/` — Dummy certificate files for optional SSL/root-CA scenarios. The SSL injection code in `playwright.config.ts` is commented out.
   - Why: reserves space for corporate SSL/custom-root-certificate testing.
   - Used by: the commented SSL injection snippet in `playwright.config.ts` if enabled later.
-- `plannerFileForMCP/` — Historical planning/reference notes, including an unrelated Leaftaps example. These files are not executed by the framework.
-  - Why: preserves earlier planning prompts/examples for reference.
-  - Used by: humans or AI tools reviewing prior planning material; not used by Playwright runtime.
 
 ## 3. How Execution Starts
 
@@ -276,15 +291,9 @@ Step-by-step flow:
 
 ### Direct Playwright run
 
-`npx playwright test --list` can list tests without running global setup. However, executing tests directly requires `test_env` to be set.
+`npx playwright test --list` lists tests without running global setup.
 
-This fails because credential resolution requires `test_env`:
-
-```bash
-npx playwright test tests/01Loginpage.spec.ts
-```
-
-Use one of these patterns instead:
+Without `test_env`, a direct run uses `qaGe2` and prints a notice. To choose the environment, use one of these:
 
 ```bash
 # Bash / Git Bash
@@ -374,7 +383,7 @@ Local credential values can be placed in the ignored `environmentConfig/.env.loc
 
 `load-environment.ts` loads `.env.local` after the selected environment file with `override: false`. Because dotenv does not overwrite existing variables, `.env.local` supplements missing values rather than replacing values already loaded from `.env.<environment>` or the shell environment.
 
-`loadEnvironment()` returns the selected environment to `playwright.config.ts`, but it does not assign `process.env.test_env`. The npm scripts, multi-user runner, or a manual shell/CI environment variable must set `test_env` so `auth-helpers.ts` can resolve credential prefixes.
+`loadEnvironment()` returns the selected environment to `playwright.config.ts` and stores it in `process.env.test_env`, so `auth-helpers.ts` uses the same environment for the credential prefix.
 
 ### Minimum credentials by flow
 
@@ -515,7 +524,7 @@ The framework separates test execution from reporting:
 - Playwright reporters produce console, HTML, JSON, and JUnit output.
 - `CI-PipelineScripts/3-Upload_xray.js` converts JUnit results into Xray Cloud imports, using the key at the start of each title.
 - `CI-PipelineScripts/2-Report_summary.js` converts JSON results into a GitHub Actions Markdown summary.
-- `CI-PipelineScripts/1-Report_mail.js` is an optional Microsoft Graph email reporter, currently disabled.
+- `CI-PipelineScripts/1-Report_mail.js` builds the email report, which CI sends through Gmail.
 
 ## 7. Test Inventory
 
@@ -559,42 +568,22 @@ At the time of writing, `npx playwright test --list` reports 24 discovered tests
 
 ### `01Loginpage.spec.ts` Jira mapping
 
-- Test key: `PTR-17`
-  - Scenario covered: Displays the login form and expected fields.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-16`
-  - Scenario covered: Logs in successfully with valid credentials.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-15`
-  - Scenario covered: Submits valid credentials when Enter is pressed.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-14`
-  - Scenario covered: Rejects an invalid password.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-13`
-  - Scenario covered: Rejects an invalid username.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-12`
-  - Scenario covered: Rejects both invalid credentials.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-11`
-  - Scenario covered: Shows required errors when both fields are empty.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-10`
-  - Scenario covered: Shows a required error when username is empty.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-9`
-  - Scenario covered: Shows a required error when password is empty.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-8`
-  - Scenario covered: Keeps the password masked by default.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-7`
-  - Scenario covered: Opens the forgot-password page and returns with Cancel.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
-- Test key: `PTR-6`
-  - Scenario covered: Treats whitespace-only credentials as required fields.
-  - Used by: `01Loginpage.spec.ts` title and Xray `test_key` mapping.
+All 12 are linked to story `PTR-1`. The spec titles are the source; correct this table if they change.
+
+| Xray Test | Scenario | Tag |
+|---|---|---|
+| `PTR-6` | Displays the login form and expected fields | `@smoke` |
+| `PTR-7` | Logs in successfully with valid credentials | `@smoke` |
+| `PTR-8` | Submits valid credentials when Enter is pressed | `@smoke` |
+| `PTR-9` | Rejects an invalid password | `@regression` |
+| `PTR-10` | Rejects an invalid username | `@regression` |
+| `PTR-11` | Rejects both invalid credentials | `@regression` |
+| `PTR-12` | Shows required errors when both fields are empty | `@regression` |
+| `PTR-13` | Shows a required error when username is empty | `@regression` |
+| `PTR-14` | Shows a required error when password is empty | `@regression` |
+| `PTR-15` | Keeps the password masked by default | `@smoke` |
+| `PTR-16` | Opens the forgot password page and returns with Cancel | `@smoke` |
+| `PTR-17` | Treats whitespace-only credentials as required fields | `@regression` |
 
 ## 8. Playwright Configuration Details
 
@@ -651,7 +640,7 @@ Key settings in `playwright.config.ts`:
 ### Projects
 
 - Project: `chromium`
-  - Test matching: All tests except `04LoginpageAuthStorage.spec.ts` and `05AdminUserSearch.storageState.spec.ts`
+  - Test matching: All tests except `04LoginpageAuthStorage.spec.ts`, `05AdminUserSearch.storageState.spec.ts` and the empty `seed.spec.ts`
   - Browser/session: Chromium with a fresh context per test.
   - Used by: normal unauthenticated specs and multi-user specs.
 - Project: `chromium-authenticated`
@@ -696,7 +685,7 @@ npx playwright test --list
 - Adds a Markdown summary through `CI-PipelineScripts/2-Report_summary.js`.
 - Imports JUnit results into Xray through `CI-PipelineScripts/3-Upload_xray.js`.
 - Adds a Jira comment to the Test Execution after a successful Xray import.
-- Keeps the Microsoft Graph email step commented out.
+- Sends the email report through Gmail. The Outlook and Microsoft Graph options are commented out.
 
 ### Xray requirements
 
@@ -721,7 +710,7 @@ npm ci
 
 # Install Playwright browsers
 # Windows/local: npx playwright install chromium
-# Linux/CI:     npx playwright install --with-deps
+# Linux/CI:     npx playwright install --with-deps chromium
 
 # Check the code before you push: types, lint rules, script unit tests
 npm run check
@@ -811,8 +800,8 @@ npm run xray:publish -- <STORY_KEY>           # writes to Jira/Xray
 ## 12. Troubleshooting Guide
 
 - Symptom: `Set test_env to one of: prod, qaGe1, qaGe2, staging`
-  - Likely cause: Direct Playwright command was run without `test_env`.
-  - Fix: Use an `npm run env:*` / `multiuser:*` script or set `test_env` manually.
+  - Likely cause: `test_env` is misspelled, for example `qage2`.
+  - Fix: Use one of the exact names, or an `npm run env:*` / `multiuser:*` script.
 - Symptom: `Set "QA_GE2_LOGIN_ADMIN_USERNAME" ...`
   - Likely cause: Missing prefixed credential variable.
   - Fix: Add the variable to `environmentConfig/.env.local` or the environment/secrets store.
@@ -833,7 +822,7 @@ npm run xray:publish -- <STORY_KEY>           # writes to Jira/Xray
   - Fix: Get approval, then set `ALLOW_PROD=yes` for that run only.
 - Symptom: `npx playwright test --list` works but execution fails
   - Likely cause: Listing does not run global setup or fixtures.
-  - Fix: Set `test_env` and provide required credentials before executing.
+  - Fix: Provide the Admin credentials for the environment.
 
 ## 13. Current Scope and Known Limitations
 
@@ -845,7 +834,6 @@ npm run xray:publish -- <STORY_KEY>           # writes to Jira/Xray
 - Global setup runs even for test files that do not need authentication.
 - `auth-hooks.ts` and `ensureAuthenticated()` are present but not used by the active specs.
 - `Certificates/` and the SSL/proxy snippets in `playwright.config.ts` are optional/disabled; the SSL example path does not match the current `Certificates/` folder name, so correct it before enabling.
-- `plannerFileForMCP/` contains reference/planning material, including an unrelated Leaftaps example; it is not part of the OrangeHRM runtime.
 
 ## 14. One-Page Execution Summary
 

@@ -47,7 +47,7 @@ To pick an environment for a direct `npx` run, set `test_env` (`qaGe1`, `qaGe2`,
 
 **Secrets in reports.** Playwright writes typed values into its reports even with trace off. `Utlity-Helpers/redact-secrets-reporter.ts` masks `*_LOGIN_*PASSWORD` values and must be the first reporter, also in any `--reporter=` override. Trace files are not masked, so trace is off in CI.
 
-**AI QA agents.** Claude Code has three numbered steps, `/qa-1-plan`, `/qa-2-automate` and `/qa-3-xray` (`.claude/skills/`), plus a read-only `qa-reviewer` agent. They share `.claude/qa-guide.md`, which sets their approval rules; `claude-workflow.md` is the user guide. The older Copilot workflow is separate: `.github/agents/`, guided by `orchestrator.js` (`npm run qa:workflow`), with rules in `.ai-agents/framework/`. Both use the same plan, coverage and Xray scripts, so a change to the plan or title format affects both.
+**AI QA agents.** Claude Code has three numbered steps, `/qa-1-plan`, `/qa-2-automate` and `/qa-3-xray` (`.claude/skills/`), plus one read-only `qa-reviewer` agent that works at three gates (`plan`, `specs`, `trace`). Templates for the readiness report, plan, exploration and test report sit next to the skills. They share `.claude/qa-guide.md`, which sets their approval rules; `claude-workflow.md` is the user guide. The older Copilot workflow is separate: `.github/agents/`, guided by `orchestrator.js` (`npm run qa:workflow`), with rules in `.ai-agents/framework/`. Both use the same plan, coverage and Xray scripts, so a change to the plan or title format affects both.
 
 ## Test conventions
 

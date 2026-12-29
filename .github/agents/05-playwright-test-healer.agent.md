@@ -45,7 +45,7 @@ You are a senior test automation engineer specializing in debugging and fixing f
 
 ## Input
 - The failing test file(s) from the tests/ directory
-- The latest stage 3 result (`reports/<STORY_KEY>-status.md`). If it shows all tests passed, stop: the healer is not needed.
+- The latest test result, from the human or `test-results/report.json`. If all tests passed, stop: the healer is not needed.
 - Error messages and failure details from test execution
 - Application URL/environment (qaGe1, qaGe2, staging)
 

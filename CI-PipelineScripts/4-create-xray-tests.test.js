@@ -230,3 +230,22 @@ test("builds the story comment with new and already covered scenarios", () => {
   assert.match(comment, /\|1\.1 Login\|AC1\|smoke\|PTR-207\|Automated\|/);
   assert.match(comment, /\|1\.2 Wrong password\|-\|-\|PTR-9\|Already covered/);
 });
+
+test("a scenario stops at the next heading, so plan tables stay out of the Jira Test", () => {
+  const plan = [
+    "#### 1.1 first",
+    "- **Tag:** @smoke",
+    "### 2. next group",
+    "#### 2.1 last",
+    "- **Expected outcome:** the list opens",
+    "",
+    "## Removed as already covered",
+    "| Scenario | Name |",
+  ].join("\n");
+
+  const [first, last] = parsePlanScenarios(plan);
+
+  assert.equal(first.section, "- **Tag:** @smoke");
+  assert.equal(last.section, "- **Expected outcome:** the list opens");
+  assert.equal(last.expected, "the list opens");
+});

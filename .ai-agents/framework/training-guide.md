@@ -11,7 +11,6 @@ Before generating any code, agents should study these files to understand the fr
 3. **Fixture Usage**: `pages/customFixtures/fixtures.ts`
 4. **Base Class**: `pages/00-basePage.ts`
 5. **Page Object Manager**: `pages/pageObjectsManager.ts`
-6. **New Page Object Example**: `pages/leavePage.ts`
 
 > Note: the employee-directory page, fixture and test data in the examples below are illustrative only. They do not exist in this repo. The real fixtures are `pageObjects`, `validCredentials` and `negativeLoginCases` (see `pages/customFixtures/fixtures.ts`).
 
@@ -245,8 +244,7 @@ await page.waitForTimeout(5000);
 
 ✅ **Correct**:
 ```typescript
-await page.waitForSelector('.element', { state: 'visible' });
-// Or use auto-waiting with expect
+// expect waits by itself until the element is visible
 await expect(element).toBeVisible();
 ```
 

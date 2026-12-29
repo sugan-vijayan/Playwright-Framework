@@ -199,49 +199,32 @@ READY WITH ASSUMPTIONS - Assuming standard email validation and 500 char limit
 
 **Example output (saved to `tests/06ContactForm.spec.ts`):**
 ```typescript
-import { test, expect } from '@playwright/test';
+import { test } from "../pages/customFixtures/fixtures";
+import ENVs from "../Utlity-Helpers/env";
 
-test.describe('Contact Form Submission', () => {
-  test('PTR-151 - Submit valid form', async ({ page }) => {
-    // 1. Navigate to Contact page
-    await page.goto('/contact');
-
-    // 2. Enter valid name "John Doe"
-    await page.getByRole("textbox", {name: "Name"}).fill("John Doe");
-
-    // 3. Enter valid email "john@example.com"
-    await page.getByRole("textbox", {name: "Email"}).fill("john@example.com");
-
-    // 4. Enter message "Hello World"
-    await page.getByRole("textbox", {name: "Message"}).fill("Hello World");
-
-    // 5. Click Submit button
-    await page.getByRole("button", {name: "Submit"}).click();
-
-    // Expected: Success message appears
-    await expect(page.getByText("Message sent successfully")).toBeVisible();
+// Example only: contactPage and CONTACT_URL do not exist in this project.
+test.describe("Contact form", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(ENVs.CONTACT_URL);
   });
 
-  test('PTR-152 - Submit with invalid email', async ({ page }) => {
-    await page.goto('/contact');
-    await page.getByRole("textbox", {name: "Name"}).fill("John Doe");
-    await page.getByRole("textbox", {name: "Email"}).fill("invalid-email");
-    await page.getByRole("textbox", {name: "Message"}).fill("Hello World");
-    await page.getByRole("button", {name: "Submit"}).click();
-    await expect(page.getByText("Invalid email format")).toBeVisible();
+  // scenario: PTR-150 1.1
+  test("PTR-150 [Scenario 1.1] - should show a success message when the form is valid", { tag: "@smoke" }, async ({ pageObjects }) => {
+    await pageObjects.contactPage.submitForm("Test User", "user@example.com", "Hello World");
+    await pageObjects.contactPage.expectSubmitted();
   });
 
-  test('PTR-153 - Submit with empty required fields', async ({ page }) => {
-    await page.goto('/contact');
-    await page.getByRole("button", {name: "Submit"}).click();
-    await expect(page.getByText("Required")).toHaveCount(3);
+  // scenario: PTR-150 1.2
+  test("PTR-150 [Scenario 1.2] - should show an error when the email is invalid", { tag: "@regression" }, async ({ pageObjects }) => {
+    await pageObjects.contactPage.submitForm("Test User", "invalid-email", "Hello World");
+    await pageObjects.contactPage.expectInvalidEmailError();
   });
 });
 ```
 
 **Your action:** Review the generated code. Check:
 - Does it match the test plan?
-- Are the selectors correct?
+- Are the selectors in the page object, not in the test?
 - Are the assertions meaningful?
 - Type "yes" to continue if satisfied
 

@@ -20,7 +20,7 @@ Only this file changes when the project changes. The strategy, agents, skills an
 - Utilities: `Utlity-Helpers/` (`env.ts`, `auth-helpers.ts`)
 - Playwright config: `playwright.config.ts`
 - Plans: `.ai-agents/workflow/plans/<KEY>-plan.md`
-- Reports: `.ai-agents/workflow/reports/<KEY>-exploration.md`, `<KEY>-status.md`
+- Reports: `.ai-agents/workflow/reports/<KEY>-exploration.md`
 - Xray report (keys per story): `.ai-agents/workflow/reports/<KEY>-xray.md`
 
 ## Playwright projects
@@ -46,7 +46,7 @@ Only this file changes when the project changes. The strategy, agents, skills an
 - Jira project key: `PTR` (story keys look like `PTR-<number>`)
 - Story key: given per run (the `<STORY_KEY>` placeholder; each run uses the key of the story being tested). Never stored in this file.
 - Xray create: `npm run xray:create-dry-run -- <STORY_KEY>`, then `npm run xray:create -- <STORY_KEY> --create`. Human-approved. The Claude steps use `npm run xray:publish-dry-run -- <STORY_KEY>` and `npm run xray:publish -- <STORY_KEY>`, which also rename the titles and comment on the story.
-- Xray keys go into the spec titles after creation (`<XRAY_KEY> - should ...`). The CI upload reads them and needs `XRAY_STORY_KEY` (optional workflow input `story_key`).
+- Xray keys go into the spec titles after creation (`<XRAY_KEY> - should ...`). The CI upload reads them. The workflow input `story_key` is optional: it stops the upload when a title starts with the story key by mistake (see `CI-CD-PIPELINE.md`).
 
 ## Known exceptions
 - Some existing page objects still use XPath. Do not copy that pattern into new code.

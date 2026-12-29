@@ -104,10 +104,10 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 
 ### Page Objects (MANDATORY for UI tests)
 - For UI tests, ALWAYS use the `pageObjects` fixture from customFixtures (API tests do not use page objects; see API Tests)
-- Access page objects via `pageObjects.loginPage`, `pageObjects.homePage`, `pageObjects.adminPage`, `pageObjects.leavePage`, etc. (see `pages/pageObjectsManager.ts` for the full list)
+- Access page objects via `pageObjects.loginPage`, `pageObjects.homePage`, `pageObjects.adminPage`, etc. (see `pages/pageObjectsManager.ts` for the full list)
 - Call page object methods instead of raw Playwright locators
 - NEVER use raw page.locator() or page.getByRole() directly in tests
-- Reuse existing page objects (loginPage, homePage, adminPage, leavePage, etc.)
+- Reuse existing page objects (loginPage, homePage, adminPage, etc.)
 - If a new page object is needed, create it following the existing pattern
 - Extend BasePage for shared actions
 - Use PageObjectsManager for composition
@@ -130,7 +130,6 @@ READ `.ai-agents/framework/training-guide.md` BEFORE generating any code. This g
 - `pages/homePage.ts` - Example of page object pattern
 - `pages/customFixtures/fixtures.ts` - Example of fixture usage
 - `pages/00-basePage.ts` - Base class for all page objects
-- `pages/leavePage.ts` - Example of new page object pattern
 
 ## Output Format
 

@@ -23,10 +23,34 @@ Adding a label starts a new run and stops the older run of the same pull request
 
 Create the labels once under **Pull requests > Labels**, with these exact names.
 
+## The `story_key` box in a manual run
+
+Optional. It stops an Xray upload when a test title starts with the story number instead of its test case number. It does not choose which tests run, and it does not link tests to the story.
+
+Example: `PTR-30` is the story, `PTR-45` is its test case (made-up number).
+
+| Test title | `story_key` box | Result |
+|---|---|---|
+| `PTR-45 - should open My Leave page` | `PTR-30` or empty | Uploaded to test case PTR-45 |
+| `PTR-30 - should open My Leave page` (mistake) | `PTR-30` | Stopped, nothing is uploaded |
+| `PTR-30 - should open My Leave page` (mistake) | Empty | Mistake not noticed; the upload is tried against the story |
+
+Use it on the first run after you add tests for a new story. If it is empty, the log says the check was skipped. That is not an error.
+
 ## Production
 
 - A pull request cannot run on `prod`.
 - Use a manual run, choose `prod`, and type `yes` in `confirm_prod`.
+- The environment box alone decides where the tests run. `confirm_prod` is checked only when the environment is `prod`:
+
+  | Environment | `confirm_prod` | Result |
+  |---|---|---|
+  | `qaGe1`, `qaGe2` or `staging` | Empty | Runs on that environment |
+  | `qaGe1`, `qaGe2` or `staging` | `yes` | Runs on that environment, "yes" is ignored |
+  | `prod` | Empty | Stopped before any test |
+  | `prod` | `yes` | Runs on production |
+
+- Type exactly `yes` in small letters. Leave the box empty for every other environment.
 - On your own machine, `prod` is blocked unless `ALLOW_PROD=yes` is set for that run.
 - **To do once in GitHub:** under **Settings > Environments > prod**, add required reviewers. This makes a second person approve each production run.
 
