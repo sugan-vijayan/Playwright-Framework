@@ -3,6 +3,7 @@
 node_modules/
 /test-results/
 /playwright-report/
+/docker-reports/
 /blob-report/
 /playwright/.cache/
 /Utlity-Helpers/StorageStateAuth/
