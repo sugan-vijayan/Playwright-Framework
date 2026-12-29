@@ -8,6 +8,11 @@ const authStatePath = getAuthStorageStatePath(selectedEnvironment);
 
 export default defineConfig({
   ...baseConfig,
+  use: {
+    ...baseConfig.use,
+    // Set by loadEnvironment() above, so the explorer can open relative paths such as /web/index.php/leave/viewMyLeaveList.
+    baseURL: process.env.BASE_URL,
+  },
   projects: [
     {
       name: 'chromium',

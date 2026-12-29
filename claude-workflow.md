@@ -14,9 +14,9 @@ Work in two places, one at a time. Each step is labelled **[TERMINAL]** or **[CL
  (Don't answer the "Auto-load analyzer output" prompt. That step belongs to the Claude planner in Phase B.)
 3. **[TERMINAL]** Close the script. Confirm the prompt is back.
 
-**Phase B: Claude (plan the tests)**
+**Phase B: Claude (plan the tests careful here : plan review multiple review quesitons will come handle it with correct answer and prompts)**
 4. **[TERMINAL]** Type `claude` and press Enter to start Claude Code in this folder.
-5. **[CLAUDE]** `/qa-story-planner <STORY_KEY> qaGe2` → answer gap questions, approve analyzer report, approve plan
+5. **[CLAUDE]** `/qa-story-planner <STORY_KEY> qaGe2` → answer gap questions or type "use the assumptions(sometime AI suggested the solution for gaps)" , approve analyzer report, approve plan
 6. **[CLAUDE]** Type `/exit` (or press `Ctrl+C` twice) to close Claude.
 
 **Phase C: Terminal (duplicate check)**

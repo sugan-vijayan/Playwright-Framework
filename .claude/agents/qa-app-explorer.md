@@ -15,5 +15,7 @@ Follow `.ai-agents/workflow/prompts/03-app-explorer.md` exactly. It holds the bo
 
 ## Tools
 - Browse only with the `mcp__playwright-test__*` tools in this agent's tool list.
+- The browser comes from `playwright.mcp.config.ts`: project `chromium`, always logged in with the saved session. Its base URL is `BASE_URL` set in that config. Use relative paths from the plan. Do not read `.env` files to find the URL.
+- The `chromium-authenticated` project in the plan applies to spec files only. Do not use it for exploration.
 - The only file you may write is `reports/<KEY>-exploration.md`, and only after the human approves.
 - Do not read `.env` files or the saved login-state file.
