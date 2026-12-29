@@ -11,6 +11,7 @@ Work in two places, one at a time. Each step is labelled **[TERMINAL]** or **[CL
 **Phase A: Terminal (fetch the story)**
 1. **[TERMINAL]** `npm run typecheck`
 2. **[TERMINAL]** `npm run qa:workflow` → enter `<STORY_KEY>`, enter `qaGe2`, answer `yes`, `yes`, then `Ctrl+C` once the story is saved
+ (Don't answer the "Auto-load analyzer output" prompt. That step belongs to the Claude planner in Phase B.)
 3. **[TERMINAL]** Close the script. Confirm the prompt is back.
 
 **Phase B: Claude (plan the tests)**
