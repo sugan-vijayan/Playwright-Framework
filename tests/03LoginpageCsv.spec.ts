@@ -5,7 +5,11 @@ import { getLoginCredentialsFromEnvironment } from "../Utlity-Helpers/auth-helpe
 
 const csvLoginCredentials = loadLoginCredentialsCsv();
 
-test.describe("Login using CSV credentials", () => {
+// No Xray Test exists for these yet, so the Xray upload leaves them out. Remove the annotation once they have keys.
+test.describe("Login using CSV credentials", {
+  tag: "@regression",
+  annotation: { type: "xray", description: "none" },
+}, () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto(ENVs.LOGIN_URL, {

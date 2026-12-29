@@ -29,7 +29,7 @@ A new engineer should understand the framework as five layers:
 ```text
 Developer or CI
   │
-  ├─ npm run env:<environment>          # normal login-page CI path
+  ├─ npm run env:<environment>          # one fixed spec per environment (CI path)
   ├─ npm run multiuser:<environment>    # interactive multi-user path
   └─ npx playwright test <spec>         # direct/local path; test_env must be set
         │
@@ -78,7 +78,7 @@ CI uploads artifacts, imports JUnit to Xray, and comments on Jira
 
 ### Root files
 
-- `package.json` — Defines npm scripts, dependencies, and the CommonJS package mode. The `env:*` scripts run `01Loginpage.spec.ts`; `multiuser:*` scripts launch the interactive scenario runner.
+- `package.json` — Defines npm scripts, dependencies, and the CommonJS package mode. The `env:*` scripts run `01Loginpage.spec.ts`; `test:login` runs the same file on the environment in `test_env`; `multiuser:*` scripts launch the interactive scenario runner.
   - Why: it is the single entry point for installing dependencies, running environment-specific tests, and launching multi-user scenarios.
   - Used by: developers, npm/npx commands, and the GitHub Actions workflow.
 - `package-lock.json` — Locks dependency versions for reproducible `npm ci` installs.
@@ -102,7 +102,7 @@ CI uploads artifacts, imports JUnit to Xray, and comments on Jira
 - `environmentConfig/.env.qaGe1` — URL configuration for `qaGe1`: `BASE_URL`, `LOGIN_URL`, and `DASHBOARD_URL`.
   - Why: keeps environment-specific application URLs out of test code.
   - Used by: `load-environment.ts` through dotenv, then exposed by `env.ts`.
-- `environmentConfig/.env.qaGe2` — URL configuration for `qaGe2`; also the default when `test_env` is not set during config loading.
+- `environmentConfig/.env.qaGe2` — URL configuration for `qaGe2`; also the default when `test_env` is not set during config loading. A startup notice is printed when that happens.
   - Why: provides the standard QA GE2 endpoints and a safe discovery default.
   - Used by: `load-environment.ts`, `env.ts`, page objects, and specs.
 - `environmentConfig/.env.staging` — URL configuration for `staging`.
@@ -169,15 +169,15 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 
 ### Test specifications
 
-- `tests/01Loginpage.spec.ts` — Main login-page suite. Contains the Jira-mapped `PTR-6` through `PTR-17` scenarios. This is the only spec run by the `env:*` npm scripts and CI.
+- `tests/01Loginpage.spec.ts` — Main login-page suite. Contains the Jira-mapped `PTR-6` through `PTR-17` scenarios.
   - Why: provides the primary login regression suite mapped to Jira/Xray.
   - Used by: `env:*` npm scripts, GitHub Actions, and Xray reporting.
 - `tests/02LoginpageJsonData.spec.ts` — Data-driven login spec that reads `login-credentials.json` and registers one test per record.
   - Why: proves login can be driven from JSON test data and environment-variable names.
-  - Used by: direct/local Playwright runs with `test_env` set; not part of the `env:*` CI path.
+  - Used by: direct/local Playwright runs with `test_env` set; not part of the `env:*` CI path. Marked `xray: none`.
 - `tests/03LoginpageCsv.spec.ts` — Data-driven login spec that reads `login-credentials.csv` through `csv-data-loader.ts`.
   - Why: proves login can be driven from validated CSV test data.
-  - Used by: direct/local Playwright runs with `test_env` set; not part of the `env:*` CI path.
+  - Used by: direct/local Playwright runs with `test_env` set; not part of the `env:*` CI path. Marked `xray: none`.
 - `tests/04LoginpageAuthStorage.spec.ts` — Authenticated-project spec that verifies the saved Admin session can open and reload the Dashboard.
   - Why: validates that storage-state authentication is reusable across page loads.
   - Used by: the `chromium-authenticated` Playwright project.
@@ -223,9 +223,9 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 - `CI-PipelineScripts/1-Report_mail.js` — Optional Microsoft Graph email reporter. The workflow step is currently commented out, so no email is sent.
   - Why: can notify stakeholders by email if the workflow step is enabled later.
   - Used by: the commented email step in `playwright.yml`; also exports helpers used by `2-Report_summary.js`.
-- `.github/workflows/playwright.yml` — Main CI workflow for manual/push/PR runs, environment selection, test execution, Xray import, Jira comment, artifact upload, and summary.
+- `.github/workflows/playwright.yml` — Main CI workflow for manual, nightly and PR runs, environment selection, test execution, Xray import, Jira comment, artifact upload, and summary.
   - Why: automates the standard `env:*` test path and reporting integrations.
-  - Used by: GitHub Actions on push, pull request, and manual workflow dispatch.
+  - Used by: GitHub Actions on pull request, nightly schedule, and manual workflow dispatch.
 - `.github/workflows/copilot-setup-steps.yml` — Bootstrap workflow that installs dependencies and Playwright browsers for Copilot/agent setup.
   - Why: prepares the repository environment for AI/Copilot-assisted work.
   - Used by: GitHub Actions/Copilot setup steps.
@@ -260,7 +260,7 @@ Step-by-step flow:
 4. Playwright loads `playwright.config.ts`.
 5. The config imports and calls `loadEnvironment()`.
 6. `loadEnvironment()`:
-   - Uses `process.env.test_env`, defaulting to `qaGe2` only for config loading.
+   - Uses `process.env.test_env`, defaulting to `qaGe2` only for config loading, with a printed notice.
    - Validates that the environment is one of `prod`, `qaGe1`, `qaGe2`, or `staging`.
    - Loads `environmentConfig/.env.qaGe2`.
    - Loads `environmentConfig/.env.local` if it exists.
@@ -269,7 +269,7 @@ Step-by-step flow:
 8. Playwright runs `global-setup.ts` once before tests.
 9. Global setup resolves Admin credentials, checks the saved storage state, and either reuses it or performs a fresh Admin login and saves state.
 10. Playwright discovers matching specs under `tests/`.
-11. For `01Loginpage.spec.ts`, only the `chromium` project matches; `chromium-authenticated` only matches `04` and `05`.
+11. Specs `01` to `03` run in the `chromium` project; `04` and `05` run in `chromium-authenticated`.
 12. Playwright creates an isolated browser context and page for each test.
 13. Each test navigates to `ENVs.LOGIN_URL`, receives fixtures, calls page-object methods, and performs assertions.
 14. Reporters write console output, `playwright-report/`, `test-results/report.json`, and `test-results/junit-results.xml`.
@@ -367,6 +367,8 @@ LOGIN_ADMIN_PASSWORD
 - `test_env`: `prod`
   - Credential prefix: `PROD_`
   - Example resolved variable: `PROD_LOGIN_ADMIN_USERNAME`
+
+`prod` is blocked unless `ALLOW_PROD=yes` is set in the shell for that run. Set it only after approval.
 
 Local credential values can be placed in the ignored `environmentConfig/.env.local` file or supplied as shell/GitHub environment variables. Never commit real credentials.
 
@@ -528,12 +530,12 @@ At the time of writing, `npx playwright test --list` reports 24 discovered tests
   - Project: `chromium`
   - Data source: `login-credentials.json`
   - Coverage: One JSON-driven login test per record; currently `TC001`.
-  - Used by: direct/local Playwright runs with `test_env` set; not part of the `env:*` CI path.
+  - Used by: direct/local Playwright runs with `test_env` set; not part of the `env:*` CI path. Marked `xray: none`.
 - Spec: `03LoginpageCsv.spec.ts`
   - Project: `chromium`
   - Data source: `login-credentials.csv`
   - Coverage: One CSV-driven login test per row; currently `TC001`.
-  - Used by: direct/local Playwright runs with `test_env` set; not part of the `env:*` CI path.
+  - Used by: direct/local Playwright runs with `test_env` set; not part of the `env:*` CI path. Marked `xray: none`.
 - Spec: `04LoginpageAuthStorage.spec.ts`
   - Project: `chromium-authenticated`
   - Data source: Saved storage state
@@ -615,8 +617,8 @@ Key settings in `playwright.config.ts`:
   - Purpose: Retries failed tests on CI, including crash-specific retries.
   - Used by: Playwright test runner.
 - Setting: `workers`
-  - Current value: `1` on CI; default locally
-  - Purpose: Keeps CI deterministic and avoids parallel environment/session conflicts.
+  - Current value: `1` on CI (4 shards, so 4 tests at a time); `2` locally
+  - Purpose: Keeps the shared demo site from being overloaded.
   - Used by: Playwright test runner and CI.
 - Setting: `headless`
   - Current value: `true`
@@ -631,9 +633,12 @@ Key settings in `playwright.config.ts`:
   - Purpose: Keeps videos only for failed tests.
   - Used by: Playwright failure reporting.
 - Setting: `trace`
-  - Current value: `on-first-retry`
-  - Purpose: Captures trace on first retry.
-  - Used by: Playwright retry/debug reporting.
+  - Current value: `off` on CI; `retain-on-failure` locally
+  - Purpose: Debugs failed tests. A trace stores typed passwords and cookies, so never share the file.
+  - Used by: Playwright debug reporting.
+- Setting: `redact-secrets-reporter.ts` (first entry in `reporter`)
+  - Purpose: Masks login passwords in the HTML, JSON, JUnit and blob reports. Keep it first, also when you pass `--reporter` by hand.
+  - Used by: every run.
 - Setting: `navigationTimeout`
   - Current value: `60s`
   - Purpose: Applies to navigation actions.
@@ -679,12 +684,15 @@ npx playwright test --list
 
 `.github/workflows/playwright.yml`:
 
-- Runs on manual dispatch, pushes, and pull requests to `main` or `master`.
-- Lets manual runs choose `qaGe1`, `qaGe2`, `staging`, or `prod`; default is `qaGe2`.
+- Runs on manual dispatch, nightly (20:30 UTC, `env:qaGe2`), and on pull requests to `main` or `master` (smoke tests by default).
+- Lets manual runs choose `qaGe1`, `qaGe2`, `staging`, or `prod`; default is `qaGe2`. `prod` also needs `confirm_prod` set to `yes` and cannot be run from a pull request.
 - Uses the selected GitHub environment and sets `test_env`.
 - Runs `npm ci`, installs Playwright browsers, then runs `npm run env:<selected environment>`.
-- Because `env:*` scripts target `01Loginpage.spec.ts`, CI currently executes the main login-page suite only.
-- Uploads `playwright-report/`, `test-results/report.json`, and `test-results/junit-results.xml` as an artifact with 30-day retention.
+- Each `env:*` script runs one fixed spec, so a new spec runs in CI only after its file is added to the script.
+- Gives the test step only the credentials of the selected environment.
+- Runs the type check, lint and script unit tests in a separate `quality` job.
+- `test-gate` fails if the code checks, the tests, the report or the Xray upload fail.
+- Uploads `playwright-report/`, `test-results/report.json`, and `test-results/junit-results.xml` as an artifact with 7-day retention.
 - Adds a Markdown summary through `CI-PipelineScripts/2-Report_summary.js`.
 - Imports JUnit results into Xray through `CI-PipelineScripts/3-Upload_xray.js`.
 - Adds a Jira comment to the Test Execution after a successful Xray import.
@@ -698,6 +706,8 @@ The flow has two title stages:
 2. **After Xray creates the test:** Xray returns a key, and the title is renamed (after approval) to `<XRAY_KEY> - should <behaviour> when <condition>`, for example `PTR-45 - should show the dashboard when a valid user logs in`. The `// scenario: <ID>` comment stays in the spec.
 
 `3-Upload_xray.js` reads the Xray key from the start of each title. It stops without uploading if a title still has `[Scenario …]`, if a title key equals the story key, or if two tests share a key. The story key is optional: pass it as the `story_key` input when you run the workflow, or set `XRAY_STORY_KEY`. Without it, the story-key guard is skipped and a warning is printed.
+
+A test that has no Xray Test yet can be left out on purpose with `annotation: { type: "xray", description: "none" }`. CI lists those tests in a warning. Any other test without a key still stops the upload.
 
 Use only real Xray Test keys returned by Xray. Never write keys into titles by hand or guess them. The Xray report `.ai-agents/workflow/reports/<STORY_KEY>-xray.md` records the keys for each story.
 
@@ -713,7 +723,10 @@ npm ci
 # Windows/local: npx playwright install chromium
 # Linux/CI:     npx playwright install --with-deps
 
-# Run the main login-page suite per environment
+# Check the code before you push: types, lint rules, script unit tests
+npm run check
+
+# Run the fixed spec per environment (prod needs ALLOW_PROD=yes)
 npm run env:qaGe1
 npm run env:qaGe2
 npm run env:staging
@@ -735,6 +748,17 @@ test_env=qaGe2 npx playwright test tests/02LoginpageJsonData.spec.ts
 # PowerShell
 $env:test_env = "qaGe2"
 npx playwright test tests/02LoginpageJsonData.spec.ts
+```
+
+### AI QA workflow in Claude Code
+
+Three steps, run in order with the story key and environment: `/qa-1-plan`, `/qa-2-automate`, `/qa-3-xray`. See [claude-workflow.md](claude-workflow.md) for the guide and `.claude/qa-guide.md` for the rules.
+
+```bash
+npm run jira:story -- <STORY_KEY>             # save the Jira story (read-only)
+npm run jira:coverage -- <STORY_KEY>          # list existing Xray Tests (read-only)
+npm run xray:publish-dry-run -- <STORY_KEY>   # show what would be created
+npm run xray:publish -- <STORY_KEY>           # writes to Jira/Xray
 ```
 
 ## 11. How to Extend the Framework
@@ -803,7 +827,10 @@ npx playwright test tests/02LoginpageJsonData.spec.ts
   - Fix: Confirm `chromium-authenticated` project selection and let global setup refresh state.
 - Symptom: Xray import cancelled
   - Likely cause: One or more JUnit testcases lack a `PTR-<number>` key.
-  - Fix: Add Jira keys to test titles or configure the correct project key.
+  - Fix: Create the Xray Test and rename the title, or mark the test `xray: none` on purpose.
+- Symptom: `Production runs are blocked`
+  - Likely cause: `ALLOW_PROD` is not set.
+  - Fix: Get approval, then set `ALLOW_PROD=yes` for that run only.
 - Symptom: `npx playwright test --list` works but execution fails
   - Likely cause: Listing does not run global setup or fixtures.
   - Fix: Set `test_env` and provide required credentials before executing.
@@ -812,7 +839,7 @@ npx playwright test tests/02LoginpageJsonData.spec.ts
 
 - All checked-in environment URL files currently point to the same OrangeHRM demo application.
 - Only Chromium-based projects are active; Firefox, WebKit, and mobile projects are commented out.
-- CI currently runs only `01Loginpage.spec.ts` through the `env:*` scripts.
+- Specs `02` to `05` have no Xray Tests yet, so their results are not uploaded.
 - JSON and CSV login specs currently contain only one Admin credential case each.
 - Multi-user specs cover six configured user records, but expected-rejection cases depend on the configured environment credentials.
 - Global setup runs even for test files that do not need authentication.

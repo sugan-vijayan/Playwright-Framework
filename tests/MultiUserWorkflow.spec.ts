@@ -58,14 +58,14 @@ if (new Set(selectedUserIds).size !== selectedUserIds.length) {
 }
 
 if (selectedUsers.length === 0) {
-  test("SCE2 requires runtime user selection", async () => {
+  test("SCE2 requires runtime user selection", { tag: "@sample" }, async () => {
     test.skip(true, "Run npm run multiuser:<environment> and select users at the prompt.");
   });
 } else {
   for (const user of selectedUsers) {
     const expectedResult = user.expectedLogin ? "accepts" : "rejects";
 
-    test(`SCE2: ${user.id} ${expectedResult} login for ${user.role}`, async ({ page }, testInfo) => {
+    test(`SCE2: ${user.id} ${expectedResult} login for ${user.role}`, { tag: "@sample" }, async ({ page }, testInfo) => {
       test.setTimeout(60_000);
       if (!user.expectedLogin) {
         testInfo.annotations.push({

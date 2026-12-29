@@ -20,8 +20,9 @@ export class AdminPage extends BasePage {
   async searchUsersByRoleAndEmployee(
     userRole: string,
     employeeName: string,
-    employeeOption: string,
   ) {
+    // Wait for the filter panel first; on a slow page the check below would read "hidden" too early and close it.
+    await this.expectVisible(this.filterToggleButton);
     const filtersAreVisible = await this.usernameFilter.isVisible();
     if (!filtersAreVisible) {
       await this.click(this.filterToggleButton);
@@ -40,8 +41,6 @@ export class AdminPage extends BasePage {
     await this.expectVisible(matchingEmployeeOption);
     await this.click(matchingEmployeeOption);
     await this.click(this.searchButton);
-
-    await this.expectSingleMatchingUser(userRole, employeeOption);
   }
 
   async expectSingleMatchingUser(userRole: string, employeeOption: string) {

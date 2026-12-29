@@ -16,7 +16,7 @@ export class BasePage { // Holds browser actions shared by all page objects.
     try {
       await this.Page.goto(url);
     } catch (error) {
-      throw new Error(`Failed to load the page, ${url}: ${error}`); // Re-throws with the target URL for easier debugging.
+      throw new Error(`Failed to load the page, ${url}: ${error}`, { cause: error }); // Re-throws with the target URL for easier debugging.
     }
   }
   // Replaces input contents using either a selector or Locator.
@@ -26,7 +26,7 @@ export class BasePage { // Holds browser actions shared by all page objects.
       await target.clear();
       await target.fill(data);
     } catch (error) {
-      throw new Error(`Error in clearAndFill for locator "${locator}": ${error}`);
+      throw new Error(`Error in clearAndFill for locator "${locator}": ${error}`, { cause: error });
     }
   }
 
@@ -35,7 +35,7 @@ export class BasePage { // Holds browser actions shared by all page objects.
       const target = typeof locator === 'string' ? this.Page.locator(locator) : locator;
       await target.click()
     } catch (error) {
-      throw new Error(`Error in click action for locator "${locator}": ${error}`);
+      throw new Error(`Error in click action for locator "${locator}": ${error}`, { cause: error });
     }
   }
 

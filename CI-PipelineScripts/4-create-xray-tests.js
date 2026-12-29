@@ -4,7 +4,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const dotenv = require("dotenv");
 
-const DEFAULT_XRAY_BASE_URL = "https://xray.cloud.getxray.app";
 const DEFAULT_REPORT_DIRECTORY = path.resolve(
   __dirname,
   "../.ai-agents/workflow/reports",
@@ -14,6 +13,10 @@ const DEFAULT_PLAN_DIRECTORY = path.resolve(
   "../.ai-agents/workflow/plans",
 );
 const DEFAULT_SPEC_DIRECTORY = path.resolve(__dirname, "../tests");
+const DEFAULT_RESULTS_FILE = path.resolve(
+  __dirname,
+  "../test-results/report.json",
+);
 
 function loadLocalEnvironment() {
   const envPath = path.resolve(
@@ -63,6 +66,25 @@ function parseMissingScenarios(coverageText) {
   return missing;
 }
 
+/** Rows with the verdict "Covered by <KEY>" or "Covered - <KEY> - evidence": the scenario repeats an existing Test. */
+function parseCoveredScenarios(coverageText) {
+  const rowPattern =
+    /^\|\s*(\d+(?:\.\d+)*)\s*\|\s*(.*?)\s*\|\s*Covered\s*(?:by|-)\s*([A-Z][A-Z0-9_]*-\d+)\b[^|]*\|\s*$/gim;
+  return [...coverageText.matchAll(rowPattern)].map((match) => ({
+    scenarioId: match[1],
+    name: match[2].trim(),
+    testKey: match[3].toUpperCase(),
+  }));
+}
+
+/** Reads "**Name:** value" with or without a leading "- ". */
+function readPlanField(section, names) {
+  const match = section.match(
+    new RegExp(`^(?:-\\s*)?\\*\\*(?:${names}):\\*\\*[ \\t]*(.+)$`, "im"),
+  );
+  return match ? match[1].trim() : "";
+}
+
 function parsePlanScenarios(planText) {
   const headingPattern = /^####\s+(\d+(?:\.\d+)*)\s+(.+)$/gm;
   const headings = [...planText.matchAll(headingPattern)];
@@ -76,24 +98,17 @@ function parsePlanScenarios(planText) {
     const section = planText
       .slice(sectionStart, sectionEnd)
       .trim();
-    const tagMatch = section.match(
-      /^-\s*\*\*Tag:\*\*\s*(\@(?:smoke|regression))/m,
-    );
-    const preconditionsMatch = section.match(
-      /^-\s*\*\*Preconditions:\*\*\s*(.+)$/m,
-    );
-    const expectedMatch = section.match(
-      /^-\s*\*\*Expected outcome:\*\*\s*(.+)$/m,
+    const tagMatch = readPlanField(section, "Tag").match(
+      /@(smoke|regression)\b/i,
     );
 
     scenarios.push({
       id: heading[1],
       name: heading[2].trim(),
-      tag: tagMatch ? tagMatch[1].slice(1) : "regression",
-      preconditions: preconditionsMatch
-        ? preconditionsMatch[1].trim()
-        : "",
-      expected: expectedMatch ? expectedMatch[1].trim() : "",
+      tag: tagMatch ? tagMatch[1].toLowerCase() : "regression",
+      criterion: readPlanField(section, "Acceptance criterion"),
+      preconditions: readPlanField(section, "Preconditions"),
+      expected: readPlanField(section, "Expected (?:outcome|result)"),
       section,
     });
   }
@@ -103,25 +118,33 @@ function parsePlanScenarios(planText) {
 
 /**
  * Reads each spec's "// scenario: <ID>" comment and the title of the test below it.
+ * The comment may name its story ("// scenario: <STORY_KEY> 1.1"). With storyKey set, tests of
+ * other stories are ignored, because every story has its own scenario 1.1.
  * Returns a Map of scenario ID -> { title, file }. A scenario ID used twice is an error.
  */
-function parseSpecScenarioTitles(specText, fileName = "spec") {
-  const pattern = /\/\/\s*scenario:\s*(\d+(?:\.\d+)*)[^\n]*\n\s*test\(\s*(["'`])(.*?)\2/g;
+function parseSpecScenarioTitles(specText, fileName = "spec", storyKey = "") {
+  const pattern =
+    /\/\/\s*scenario:\s*(?:([A-Z][A-Z0-9_]*-\d+)\s+)?(\d+(?:\.\d+)*)[^\n]*\n\s*test\(\s*(["'`])(.*?)\3/g;
   const scenarios = new Map();
   let match;
 
   while ((match = pattern.exec(specText)) !== null) {
-    const scenarioId = match[1];
+    const [, commentStory, scenarioId, , title] = match;
+    const belongsToStory = commentStory
+      ? commentStory === storyKey
+      : title.startsWith(`${storyKey} `);
+    if (storyKey && !belongsToStory) continue;
+
     if (scenarios.has(scenarioId)) {
       throw new Error(`Scenario ${scenarioId} appears twice in ${fileName}. Each scenario needs one test.`);
     }
-    scenarios.set(scenarioId, { title: match[3], file: fileName });
+    scenarios.set(scenarioId, { title, file: fileName });
   }
 
   return scenarios;
 }
 
-function findSpecScenarioTitles(specDirectory) {
+function findSpecScenarioTitles(specDirectory, storyKey) {
   const scenarios = new Map();
   const specFiles = fs
     .readdirSync(specDirectory)
@@ -129,7 +152,7 @@ function findSpecScenarioTitles(specDirectory) {
 
   for (const fileName of specFiles) {
     const text = fs.readFileSync(path.join(specDirectory, fileName), "utf8");
-    for (const [scenarioId, entry] of parseSpecScenarioTitles(text, fileName)) {
+    for (const [scenarioId, entry] of parseSpecScenarioTitles(text, fileName, storyKey)) {
       if (scenarios.has(scenarioId)) {
         throw new Error(
           `Scenario ${scenarioId} appears in both ${scenarios.get(scenarioId).file} and ${fileName}. Each scenario needs one test.`,
@@ -165,6 +188,92 @@ function parseExistingKeys(reportText) {
   }
 
   return keys;
+}
+
+/** Playwright JSON report -> Map of test title -> true only when every run of it passed. */
+function readPassedTitles(report) {
+  const results = new Map();
+  const visit = (suite) => {
+    for (const spec of suite.specs || []) {
+      const tests = spec.tests || [];
+      const passed =
+        tests.length > 0 && tests.every((item) => item.status === "expected") &&
+        tests.every((item) => item.expectedStatus !== "skipped" && item.expectedStatus !== "failed");
+      results.set(spec.title, passed && results.get(spec.title) !== false);
+    }
+    for (const child of suite.suites || []) visit(child);
+  };
+  for (const suite of report.suites || []) visit(suite);
+  return results;
+}
+
+/** Publishing needs a green run that is newer than the specs. */
+function assertAllPassed(proposals, resultsFile, specDirectory) {
+  if (!fs.existsSync(resultsFile)) {
+    throw new Error("No test results found. Run the story's tests first.");
+  }
+  const reportTime = fs.statSync(resultsFile).mtimeMs;
+  const passed = readPassedTitles(JSON.parse(fs.readFileSync(resultsFile, "utf8")));
+  const problems = [];
+
+  for (const { id, title, file } of proposals) {
+    if (!passed.has(title)) problems.push(`${id}: not in the last run`);
+    else if (!passed.get(title)) problems.push(`${id}: did not pass`);
+    else if (fs.statSync(path.join(specDirectory, file)).mtimeMs > reportTime) {
+      problems.push(`${id}: ${file} changed after the last run`);
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(
+      `Nothing was uploaded. Every test must pass in the latest run:\n- ${problems.join("\n- ")}`,
+    );
+  }
+}
+
+/** Compares the issue read back from Jira with what was requested. Returns a list of problems. */
+function findReadBackProblems(issue, { testKey, summary, storyKey }) {
+  const fields = issue.fields || {};
+  const linkedKeys = (fields.issuelinks || []).flatMap((link) =>
+    [link.inwardIssue?.key, link.outwardIssue?.key].filter(Boolean),
+  );
+  const problems = [];
+  if (issue.key !== testKey) problems.push(`Jira returned ${issue.key}`);
+  if (fields.issuetype?.name !== "Test") {
+    problems.push(`issue type is ${fields.issuetype?.name || "unknown"}, not Test`);
+  }
+  if ((fields.summary || "").trim() !== summary) problems.push("summary is different");
+  if (!linkedKeys.includes(storyKey)) problems.push(`not linked to ${storyKey}`);
+  return problems;
+}
+
+/** "<STORY_KEY> [Scenario 1.1] - should x" -> "<XRAY_KEY> - should x" */
+function renameSpecTitle(specText, storyKey, scenarioId, testKey) {
+  const prefix = `${storyKey} [Scenario ${scenarioId}] - `;
+  const parts = specText.split(prefix);
+  if (parts.length !== 2) {
+    throw new Error(
+      `Expected "${prefix}" exactly once in the spec, found it ${parts.length - 1} times.`,
+    );
+  }
+  return parts.join(`${testKey} - `);
+}
+
+function buildTraceabilityComment(storyKey, entries, covered) {
+  const cell = (value) => String(value || "-").replace(/\|/g, "/");
+  const lines = [
+    `Automated test coverage for ${storyKey}`,
+    "",
+    "||Scenario||Acceptance criterion||Type||Xray Test||Status||",
+    ...entries.map(
+      (entry) =>
+        `|${entry.scenarioId} ${cell(entry.name)}|${cell(entry.criterion)}|${cell(entry.tag)}|${entry.testKey}|Automated|`,
+    ),
+    ...covered.map(
+      (entry) =>
+        `|${entry.scenarioId} ${cell(entry.name)}|-|-|${entry.testKey}|Already covered, not repeated|`,
+    ),
+  ];
+  return lines.join("\n");
 }
 
 function buildTestDefinition(scenario) {
@@ -337,6 +446,36 @@ async function linkTestToStory(jiraBaseUrl, testKey, storyKey) {
   }
 }
 
+async function readBackIssue(jiraBaseUrl, testKey) {
+  const response = await fetch(
+    `${jiraBaseUrl}/rest/api/2/issue/${testKey}?fields=summary,issuetype,issuelinks`,
+    { headers: { Authorization: getBasicAuthHeader() } },
+  );
+  if (!response.ok) {
+    throw new Error(`Could not read ${testKey} back from Jira (${response.status}).`);
+  }
+  return response.json();
+}
+
+async function addStoryComment(jiraBaseUrl, storyKey, body) {
+  const response = await fetch(
+    `${jiraBaseUrl}/rest/api/2/issue/${storyKey}/comment`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: getBasicAuthHeader(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ body }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `The Tests and spec titles are done, but the comment on ${storyKey} failed (${response.status}).`,
+    );
+  }
+}
+
 /** Writes the report. Keeps earlier entries so a re-run never loses a created key. */
 function writeReport(reportFile, storyKey, projectKey, entries) {
   fs.mkdirSync(path.dirname(reportFile), { recursive: true });
@@ -360,7 +499,10 @@ function writeReport(reportFile, storyKey, projectKey, entries) {
 
 async function main() {
   const args = process.argv.slice(2).filter((value) => !value.startsWith("--"));
-  const create = process.argv.includes("--create");
+  // --publish = create + read back from Jira + rename spec titles + comment on the story.
+  const publish = process.argv.includes("--publish");
+  const dryRun = process.argv.includes("--dry-run");
+  const create = !dryRun && (publish || process.argv.includes("--create"));
   const rawStoryKey = args[0] || process.env.XRAY_STORY_KEY;
   if (!rawStoryKey) {
     throw new Error(
@@ -390,15 +532,15 @@ async function main() {
     throw new Error(`Reviewed coverage report not found: ${coverageFile}`);
   }
 
-  const missing = parseMissingScenarios(
-    fs.readFileSync(coverageFile, "utf8"),
-  );
+  const coverageText = fs.readFileSync(coverageFile, "utf8");
+  const missing = parseMissingScenarios(coverageText);
+  const covered = parseCoveredScenarios(coverageText);
   if (missing.size === 0) {
     console.log("No Missing scenarios found. No Test cases will be created.");
     return;
   }
 
-  const specScenarios = findSpecScenarioTitles(specDirectory);
+  const specScenarios = findSpecScenarioTitles(specDirectory, storyKey);
   const existingKeys = fs.existsSync(reportFile)
     ? parseExistingKeys(fs.readFileSync(reportFile, "utf8"))
     : new Map();
@@ -411,16 +553,26 @@ async function main() {
     if (!missing.has(scenario.id)) continue;
 
     const spec = specScenarios.get(scenario.id);
-    if (!spec) {
-      throw new Error(
-        `No spec test has "// scenario: ${scenario.id}". Generate the spec before creating Xray Tests.`,
-      );
-    }
+    const details = {
+      name: scenario.name,
+      tag: scenario.tag,
+      criterion: scenario.criterion,
+      file: spec?.file,
+      needsRename: Boolean(
+        spec && toXraySummary(spec.title, storyKey, scenario.id) !== null,
+      ),
+    };
 
     if (existingKeys.has(scenario.id)) {
       const { testKey, summary } = existingKeys.get(scenario.id);
-      alreadyCreated.push({ scenarioId: scenario.id, testKey, summary });
+      alreadyCreated.push({ scenarioId: scenario.id, testKey, summary, ...details });
       continue;
+    }
+
+    if (!spec) {
+      throw new Error(
+        `No spec test for ${storyKey} has "// scenario: ${storyKey} ${scenario.id}". Generate the spec before creating Xray Tests.`,
+      );
     }
 
     const summary = toXraySummary(spec.title, storyKey, scenario.id);
@@ -432,6 +584,8 @@ async function main() {
 
     proposals.push({
       ...scenario,
+      ...details,
+      title: spec.title,
       projectKey,
       storyKey,
       summary,
@@ -445,19 +599,34 @@ async function main() {
     }
   }
 
-  if (proposals.length === 0) {
+  const pendingRenames = publish
+    ? alreadyCreated.filter((entry) => entry.needsRename)
+    : [];
+  if (proposals.length === 0 && pendingRenames.length === 0) {
     console.log("No new Test cases to create.");
     return;
   }
 
-  console.log(`Proposed Xray Test cases for ${storyKey}:`);
+  if (publish) assertAllPassed(proposals, DEFAULT_RESULTS_FILE, specDirectory);
+
+  if (proposals.length > 0) {
+    console.log(`Proposed Xray Test cases for ${storyKey}:`);
+  }
   for (const scenario of proposals) {
     console.log(`- ${scenario.id}: ${scenario.summary} [${scenario.tag}]`);
+  }
+  if (publish) {
+    for (const entry of covered) {
+      console.log(`- ${entry.scenarioId}: already covered by ${entry.testKey}, not created`);
+    }
+    console.log(
+      `Then: read each key back from Jira, put it in the spec title, and add a coverage comment to ${storyKey}.`,
+    );
   }
 
   if (!create) {
     console.log(
-      "Dry run complete. Re-run with --create to create and link these Tests.",
+      `Dry run complete. Re-run with ${publish ? "xray:publish" : "--create"} to create and link these Tests.`,
     );
     return;
   }
@@ -469,11 +638,7 @@ async function main() {
     );
   }
 
-  const entries = alreadyCreated.map(({ scenarioId, testKey, summary }) => ({
-    scenarioId,
-    testKey,
-    summary,
-  }));
+  const entries = [...alreadyCreated];
   const normalizedJiraBaseUrl = jiraBaseUrl.replace(/\/+$/, "");
 
   for (const scenario of proposals) {
@@ -482,7 +647,16 @@ async function main() {
       normalizedJiraBaseUrl,
     );
     const testKey = extractReturnedKey(result, projectKey);
-    entries.push({ scenarioId: scenario.id, testKey, summary: scenario.summary });
+    entries.push({
+      scenarioId: scenario.id,
+      testKey,
+      summary: scenario.summary,
+      name: scenario.name,
+      tag: scenario.tag,
+      criterion: scenario.criterion,
+      file: scenario.file,
+      needsRename: scenario.needsRename,
+    });
     // Write the key before linking, so a link failure never loses the key.
     writeReport(reportFile, storyKey, projectKey, entries);
 
@@ -495,6 +669,50 @@ async function main() {
     }
 
     console.log(`Created and linked ${testKey}: ${scenario.summary}`);
+  }
+
+  if (publish) {
+    for (const entry of entries.filter((item) => item.needsRename)) {
+      const expected = { ...entry, storyKey };
+      let problems = findReadBackProblems(
+        await readBackIssue(normalizedJiraBaseUrl, entry.testKey),
+        expected,
+      );
+      // An earlier run may have stopped between creating and linking.
+      if (problems.length === 1 && problems[0] === `not linked to ${storyKey}`) {
+        await linkTestToStory(normalizedJiraBaseUrl, entry.testKey, storyKey);
+        problems = findReadBackProblems(
+          await readBackIssue(normalizedJiraBaseUrl, entry.testKey),
+          expected,
+        );
+      }
+      if (problems.length > 0) {
+        throw new Error(
+          `${entry.testKey} was not confirmed in Jira (${problems.join("; ")}). The title of scenario ${entry.scenarioId} was not changed.`,
+        );
+      }
+
+      const specFile = path.join(specDirectory, entry.file);
+      fs.writeFileSync(
+        specFile,
+        renameSpecTitle(
+          fs.readFileSync(specFile, "utf8"),
+          storyKey,
+          entry.scenarioId,
+          entry.testKey,
+        ),
+        "utf8",
+      );
+      console.log(`Confirmed ${entry.testKey} in Jira and updated ${entry.file} (scenario ${entry.scenarioId})`);
+    }
+
+    await addStoryComment(
+      normalizedJiraBaseUrl,
+      storyKey,
+      buildTraceabilityComment(storyKey, entries, covered),
+    );
+    console.log(`Done. Coverage comment added to ${storyKey}. Keys are in ${reportFile}.`);
+    return;
   }
 
   console.log(
@@ -510,6 +728,12 @@ if (require.main === module) {
 }
 
 module.exports = {
+  main,
+  parseCoveredScenarios,
+  readPassedTitles,
+  findReadBackProblems,
+  renameSpecTitle,
+  buildTraceabilityComment,
   parseMissingScenarios,
   parsePlanScenarios,
   parseSpecScenarioTitles,

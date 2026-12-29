@@ -326,8 +326,20 @@ function getTestsCoveringRequirement(tests, storyKey) {
     .filter((test) => test.key);
 }
 
-async function fetchTestsCoveringRequirement(
-  storyKey,
+/** Every other Test in the project, so a repeat of another story's Test is visible too. */
+function getOtherProjectTests(tests, linkedKeys) {
+  return tests
+    .filter((test) => test.jira?.key && !linkedKeys.has(test.jira.key))
+    .map((test) => ({
+      key: test.jira.key,
+      summary: test.jira.summary || "No summary",
+      stories: (test.coverableIssues?.results || [])
+        .map((issue) => issue.jira?.key)
+        .filter(Boolean),
+    }));
+}
+
+async function fetchProjectTests(
   projectKey,
   credentials,
   token,
@@ -350,9 +362,9 @@ async function fetchTestsCoveringRequirement(
     }
   `;
   const jql = `project = ${projectKey}`;
-  const matchingTests = [];
+  const projectTests = [];
   let start = 0;
-  let total = 0;
+  let total;
 
   do {
     const data = await requestXrayGraphql(
@@ -384,7 +396,7 @@ async function fetchTestsCoveringRequirement(
       );
     }
 
-    matchingTests.push(...getTestsCoveringRequirement(results, storyKey));
+    projectTests.push(...results);
 
     if (results.length === 0) {
       break;
@@ -392,7 +404,7 @@ async function fetchTestsCoveringRequirement(
     start += results.length;
   } while (start < total);
 
-  return matchingTests;
+  return projectTests;
 }
 
 async function fetchXrayTests(testKeys, credentials, token) {
@@ -452,7 +464,7 @@ function escapeMarkdown(value) {
     .replace(/\r?\n/g, " ");
 }
 
-function buildCoverageReport(story, scenarios, linkedTests) {
+function buildCoverageReport(story, scenarios, linkedTests, otherTests = []) {
   const scenarioRows = scenarios.length
     ? scenarios
         .map(
@@ -498,6 +510,16 @@ function buildCoverageReport(story, scenarios, linkedTests) {
         .join("\n\n")
     : "No linked Xray Tests were found through Jira issue links or Xray requirement coverage.";
 
+  const otherTestsSection = otherTests.length
+    ? `| Test key | Summary | Covers |\n|---|---|---|\n` +
+      otherTests
+        .map(
+          (test) =>
+            `| ${test.key} | ${escapeMarkdown(test.summary)} | ${test.stories.join(", ") || "None"} |`,
+        )
+        .join("\n")
+    : "No other Tests were found in the project.";
+
   const linkedTestKeys = new Set(
     linkedTests.map((test) => test.jira?.key).filter(Boolean),
   );
@@ -537,7 +559,9 @@ function buildCoverageReport(story, scenarios, linkedTests) {
     `|---|---|---|\n` +
     `${scenarioRows}\n\n` +
     `Use **Covered**, **Partial**, **Missing**, **Duplicate**, or **Unclear** after reviewing the evidence. Ask for human review when a match is ambiguous.\n\n` +
-    `## Linked Xray Tests\n\n${testsSection}\n`
+    `## Linked Xray Tests\n\n${testsSection}\n\n` +
+    `## Other Xray Tests in the project\n\n` +
+    `Not linked to this story. Check these for repeats as well.\n\n${otherTestsSection}\n`
   );
 }
 
@@ -574,11 +598,14 @@ async function run(storyKeyArgument) {
   }
 
   const token = await authenticateXray(credentials);
-  const coverageTestReferences = await fetchTestsCoveringRequirement(
-    storyKey,
+  const projectTests = await fetchProjectTests(
     storyKey.split("-")[0],
     credentials,
     token,
+  );
+  const coverageTestReferences = getTestsCoveringRequirement(
+    projectTests,
+    storyKey,
   );
   const testReferencesByKey = new Map();
   for (const reference of [
@@ -621,6 +648,7 @@ async function run(storyKeyArgument) {
     },
     scenarios,
     linkedTests,
+    getOtherProjectTests(projectTests, new Set(testReferencesByKey.keys())),
   );
 
   fs.mkdirSync(REPORT_DIRECTORY, { recursive: true });
@@ -646,6 +674,7 @@ module.exports = {
   buildCoverageReport,
   extractText,
   getLinkedIssueReferences,
+  getOtherProjectTests,
   getTestsCoveringRequirement,
   parsePlanScenarios,
   validateIssueKey,

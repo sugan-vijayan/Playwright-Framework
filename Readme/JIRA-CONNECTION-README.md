@@ -10,7 +10,7 @@ The coverage lookup creates `.ai-agents/workflow/reports/<STORY_KEY>-xray-covera
 2. Open each linked Jira/Xray Test issue.
 3. Compare the Test description, steps, and expected results with the planned scenario.
 4. Update every scenario row to one of these values:
-   - `Covered` - the existing Test steps and expected results verify the scenario.
+   - `Covered by <TEST_KEY>` or `Covered - <TEST_KEY> - <evidence>` - the existing Test steps and expected results verify the scenario.
    - `Missing` - the existing Tests do not verify the scenario.
    - `Partial`, `Duplicate`, or `Unclear` - the match is ambiguous and needs human review.
 5. Record the supporting Test key and short evidence statement in the coverage row. Do not mark a scenario `Covered` based only on title similarity.
@@ -72,10 +72,11 @@ An administrator can provide an approved integration for team use. This may be a
 
 ## What this repository currently supports
 
-- `.ai-agents/workflow/jira-fetcher.js` fetches Jira story details. It does not search for linked Xray Tests or determine scenario coverage.
+- `.ai-agents/workflow/jira-fetcher.js` fetches Jira story details (`npm run jira:story -- <STORY_KEY>`). It does not search for linked Xray Tests or determine scenario coverage.
 - `CI-PipelineScripts/3-Upload_xray.js` imports Playwright JUnit results into Xray. It does not search existing Tests or create them.
 - The Xray agent files describe the intended workflow, but their instructions alone do not provide live Jira/Xray credentials or API access.
-- `.ai-agents/workflow/jira-coverage-fetcher.js` performs read-only Jira issue-link and Xray requirement-coverage lookups, fetches matched Test definitions and steps through Xray GraphQL, and writes an evidence report for human coverage review.
+- `.ai-agents/workflow/jira-coverage-fetcher.js` performs read-only Jira issue-link and Xray requirement-coverage lookups, fetches matched Test definitions and steps through Xray GraphQL, and writes an evidence report for human coverage review. It also lists the other Tests in the project, so repeats under another story are visible.
+- `CI-PipelineScripts/4-create-xray-tests.js` creates and links the missing Tests. With `npm run xray:publish` it also reads each key back from Jira, puts it in the spec title, and comments on the story.
 
 Run the lookup from the repository root with:
 

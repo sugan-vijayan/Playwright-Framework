@@ -7,7 +7,11 @@ if (credentialsList.length === 0) {
   throw new Error("No login credentials found in the JSON file");
 }
 
-test.describe("Login using JSON credentials", () => {
+// No Xray Test exists for these yet, so the Xray upload leaves them out. Remove the annotation once they have keys.
+test.describe("Login using JSON credentials", {
+  tag: "@regression",
+  annotation: { type: "xray", description: "none" },
+}, () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto(ENVs.LOGIN_URL, {

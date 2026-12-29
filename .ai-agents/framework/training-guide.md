@@ -57,7 +57,7 @@ test('some test', async ({ page }) => {
 ### Key Rules for Test Generation
 
 1. **Import**: Always use `import { test } from "../pages/customFixtures/fixtures"`
-2. **Page Objects**: UI tests ALWAYS use `pageObjects` fixture, never raw `page` locators. API tests use the `request` fixture instead (see the API Tests section in `04-test-generator.md`)
+2. **Page Objects**: UI tests ALWAYS use `pageObjects` fixture, never raw `page` locators. API tests use the `request` fixture instead (see the API Tests section in `.github/agents/04-playwright-test-generator.agent.md`)
 3. **Navigation**: Use `ENVs.LOGIN_URL`, `ENVs.DASHBOARD_URL` from env.ts
 4. **Tags**: Use `{ tag: '@smoke' }` or `{ tag: '@regression' }`
 5. **Test Titles**: Use `<STORY_KEY> [Scenario <ID>] - should <behaviour> when <condition>`, for example "<STORY_KEY> [Scenario 1.1] - should show the dashboard when a valid user logs in". After Xray creates the test, the title becomes `<XRAY_KEY> - should <behaviour> when <condition>`, for example "PTR-45 - should show the dashboard when a valid user logs in". The story key is never fixed; it is given per run.

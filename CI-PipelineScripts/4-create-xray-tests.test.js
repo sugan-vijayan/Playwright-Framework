@@ -3,6 +3,11 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 
 const {
+  parseCoveredScenarios,
+  readPassedTitles,
+  findReadBackProblems,
+  renameSpecTitle,
+  buildTraceabilityComment,
   parseMissingScenarios,
   parsePlanScenarios,
   parseSpecScenarioTitles,
@@ -149,4 +154,79 @@ test("extracts supported Xray response key shapes", () => {
     () => extractReturnedKey({ key: "PTR-ABC" }, "PTR"),
     /did not contain/,
   );
+});
+
+test("reads plan fields without a leading dash", () => {
+  const [scenario] = parsePlanScenarios(
+    "#### 1.1 Login\n**Tag:** @smoke\n**Acceptance criterion:** AC1\n**Expected Result:** Dashboard is visible.\n",
+  );
+  assert.equal(scenario.tag, "smoke");
+  assert.equal(scenario.criterion, "AC1");
+  assert.equal(scenario.expected, "Dashboard is visible.");
+});
+
+test("keeps scenario 1.1 of two stories apart", () => {
+  const spec = [
+    "// scenario: PTR-1 1.1",
+    'test("PTR-1 [Scenario 1.1] - should a when b", async () => {});',
+    "// scenario: PTR-2 1.1",
+    'test("PTR-90 - should c when d", async () => {});',
+  ].join("\n");
+  assert.equal(parseSpecScenarioTitles(spec, "x.spec.ts", "PTR-1").get("1.1").title, "PTR-1 [Scenario 1.1] - should a when b");
+  assert.equal(parseSpecScenarioTitles(spec, "x.spec.ts", "PTR-2").get("1.1").title, "PTR-90 - should c when d");
+});
+
+test("reads scenarios that repeat an existing Test", () => {
+  assert.deepEqual(
+    parseCoveredScenarios("| 1.1 | Login | Missing |\n| 1.2 | Wrong password | Covered by PTR-9 |\n| 1.3 | Leave | Covered - PTR-34 - same steps |"),
+    [
+      { scenarioId: "1.2", name: "Wrong password", testKey: "PTR-9" },
+      { scenarioId: "1.3", name: "Leave", testKey: "PTR-34" },
+    ],
+  );
+});
+
+test("accepts only titles that really passed", () => {
+  const spec = (title, status, expectedStatus = "passed") => ({ title, tests: [{ status, expectedStatus }] });
+  const passed = readPassedTitles({
+    suites: [{ suites: [{ specs: [spec("a", "expected"), spec("b", "unexpected"), spec("c", "skipped", "skipped"), spec("d", "expected", "failed")] }] }],
+  });
+  assert.deepEqual([...passed.values()], [true, false, false, false]);
+});
+
+test("reports what is wrong with an issue read back from Jira", () => {
+  const expected = { testKey: "PTR-207", summary: "should a when b", storyKey: "PTR-200" };
+  const fields = {
+    summary: "should a when b",
+    issuetype: { name: "Test" },
+    issuelinks: [{ outwardIssue: { key: "PTR-200" } }],
+  };
+  assert.deepEqual(findReadBackProblems({ key: "PTR-207", fields }, expected), []);
+  assert.deepEqual(
+    findReadBackProblems({ key: "PTR-207", fields: { ...fields, issuelinks: [] } }, expected),
+    ["not linked to PTR-200"],
+  );
+  assert.equal(
+    findReadBackProblems({ key: "PTR-201", fields: { ...fields, issuetype: { name: "Story" } } }, expected).length,
+    2,
+  );
+});
+
+test("puts the real key in the title and leaves everything else alone", () => {
+  const spec = '// scenario: PTR-200 1.1\ntest("PTR-200 [Scenario 1.1] - should a when b", async () => {});';
+  assert.equal(
+    renameSpecTitle(spec, "PTR-200", "1.1", "PTR-207"),
+    '// scenario: PTR-200 1.1\ntest("PTR-207 - should a when b", async () => {});',
+  );
+  assert.throws(() => renameSpecTitle(spec, "PTR-200", "9.9", "PTR-207"), /found it 0 times/);
+});
+
+test("builds the story comment with new and already covered scenarios", () => {
+  const comment = buildTraceabilityComment(
+    "PTR-200",
+    [{ scenarioId: "1.1", name: "Login", criterion: "AC1", tag: "smoke", testKey: "PTR-207" }],
+    [{ scenarioId: "1.2", name: "Wrong password", testKey: "PTR-9" }],
+  );
+  assert.match(comment, /\|1\.1 Login\|AC1\|smoke\|PTR-207\|Automated\|/);
+  assert.match(comment, /\|1\.2 Wrong password\|-\|-\|PTR-9\|Already covered/);
 });

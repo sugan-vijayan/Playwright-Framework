@@ -8,7 +8,7 @@ Only this file changes when the project changes. The strategy, agents, skills an
 
 ## Environments
 - Names: `qaGe1`, `qaGe2`, `staging`, `prod`
-- Default environment: `qaGe2`
+- Default environment: `qaGe2`. Never use it silently: agents ask first, and a direct run prints a notice.
 - Environment URLs: `environmentConfig/.env.<name>`
 - Secrets: `environmentConfig/.env.local` (git-ignored, never read by agents)
 
@@ -45,7 +45,7 @@ Only this file changes when the project changes. The strategy, agents, skills an
 ## Tracking
 - Jira project key: `PTR` (story keys look like `PTR-<number>`)
 - Story key: given per run (the `<STORY_KEY>` placeholder; each run uses the key of the story being tested). Never stored in this file.
-- Xray create: `npm run xray:create-dry-run -- <STORY_KEY>`, then `npm run xray:create -- <STORY_KEY> --create`. Human-approved.
+- Xray create: `npm run xray:create-dry-run -- <STORY_KEY>`, then `npm run xray:create -- <STORY_KEY> --create`. Human-approved. The Claude steps use `npm run xray:publish-dry-run -- <STORY_KEY>` and `npm run xray:publish -- <STORY_KEY>`, which also rename the titles and comment on the story.
 - Xray keys go into the spec titles after creation (`<XRAY_KEY> - should ...`). The CI upload reads them and needs `XRAY_STORY_KEY` (optional workflow input `story_key`).
 
 ## Known exceptions

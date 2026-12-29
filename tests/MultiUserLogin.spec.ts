@@ -17,7 +17,8 @@ for (const user of users) {
   }
 
   // Each JSON record registers a separate test case.
-  test(`${user.id}: ${expectedResult} login for ${user.role}`, async ({ page }, testInfo) => {
+  // @sample: learning example, not run in CI.
+  test(`${user.id}: ${expectedResult} login for ${user.role}`, { tag: "@sample" }, async ({ page }, testInfo) => {
     if (!user.expectedLogin) {
     /*   // test.fail(true, "This test is expected to fail");
     instead of using test.fail , we used descriptive annotation concept below   

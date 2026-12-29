@@ -3,7 +3,11 @@ import { loadAdminUserSearchCsv } from "../Utlity-Helpers/csv-data-loader";
 
 const adminUserSearchData = loadAdminUserSearchCsv();
 
-test.describe("Admin user search using storage state", () => {
+// No Xray Test exists for these yet, so the Xray upload leaves them out. Remove the annotation once they have keys.
+test.describe("Admin user search using storage state", {
+  tag: "@regression",
+  annotation: { type: "xray", description: "none" },
+}, () => {
   test.beforeEach(async ({ pageObjects }) => {
     await pageObjects.homePage.openDashboard();
   });
@@ -14,6 +18,9 @@ test.describe("Admin user search using storage state", () => {
         await pageObjects.adminPage.searchUsersByRoleAndEmployee(
           searchData.userRole,
           searchData.employeeName,
+        );
+        await pageObjects.adminPage.expectSingleMatchingUser(
+          searchData.userRole,
           searchData.employeeOption,
         );
       },

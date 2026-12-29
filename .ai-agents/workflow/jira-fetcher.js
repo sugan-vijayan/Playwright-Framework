@@ -27,9 +27,6 @@ async function fetchJiraStory(storyKey) {
     );
   }
 
-  // Construct API URL
-  const apiUrl = `${baseUrl}/rest/api/2/issue/${storyKey}`;
-
   // Create Basic Auth header
   const auth = Buffer.from(`${email}:${token}`).toString('base64');
 
@@ -150,6 +147,35 @@ function extractTextFromContent(content) {
     .trim();
 }
 
+/** Command line use: npm run jira:story -- <STORY_KEY> */
+async function run(storyKeyArgument) {
+  const fs = require('fs');
+  const path = require('path');
+  const storyKey = String(storyKeyArgument || '').toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(storyKey)) {
+    throw new Error('Pass the story key, for example: npm run jira:story -- <STORY_KEY>');
+  }
+
+  const envPath = path.resolve(__dirname, '../../environmentConfig/.env.local');
+  if (fs.existsSync(envPath)) {
+    require('dotenv').config({ path: envPath, quiet: true });
+  }
+
+  const story = await fetchJiraStory(storyKey);
+  const reportDirectory = path.resolve(__dirname, 'reports');
+  const reportFile = path.join(reportDirectory, `${storyKey}-jira-story.md`);
+  fs.mkdirSync(reportDirectory, { recursive: true });
+  fs.writeFileSync(reportFile, `${story}\n`, 'utf8');
+  console.log(`Story saved to ${reportFile}`);
+}
+
+if (require.main === module) {
+  run(process.argv[2]).catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
+
 module.exports = { fetchJiraStory };
 
 /*
@@ -164,6 +190,7 @@ module.exports = { fetchJiraStory };
  *
  * USAGE:
  * - Called by the orchestrator (.ai-agents/workflow/orchestrator.js)
+ * - Run directly: npm run jira:story -- <STORY_KEY> (used by the Claude step /qa-1-plan)
  * - Used when user selects "Auto-fetch story from Jira using API?" in the workflow
  * - Requires environment variables: JIRA_BASE_URL, JIRA_USER_EMAIL, JIRA_API_TOKEN
  *

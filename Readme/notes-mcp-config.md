@@ -12,6 +12,7 @@ The repo has two MCP config files that define the same `playwright-test` server.
 - .mcp.json is for Claude Code. It uses the mcpServers key that Claude Code expects. Claude Code reads it from the project root.
 - Both define the same server: `npx playwright run-test-mcp-server --config=playwright.mcp.config.ts`.
 - The top-level keys differ because each client expects its own key, so the two files cannot be merged into one.
+- The Playwright browser uses the `test_env` that was set when the editor or Claude Code started, or `qaGe2` if none was set. To change it for Claude Code, set `"env": { "test_env": "<ENV>" }` in `.claude/settings.local.json` and restart.
 - Keep both if you use both VS Code Copilot and Claude Code. If you use only one, the other file is not needed.
 - The only differences apart from the key are line endings and the trailing newline.
 

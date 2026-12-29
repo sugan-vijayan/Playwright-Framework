@@ -459,7 +459,7 @@ The orchestrator script (`orchestrator.js`) does more than just ask for inputs:
 
 6. **Step-by-Step Guidance**
    - Prints instructions for each step
-   - Shows how to run agents in VS Code or Devin Desktop
+   - Shows how to run agents in VS Code
    - Provides file paths for outputs
 
 7. **Final Instructions**
@@ -532,7 +532,7 @@ The orchestrator script (`orchestrator.js`) does more than just ask for inputs:
 1. You run `npm run qa:workflow` in terminal
 2. Orchestrator asks for story key (e.g., PTR-150)
 3. **YOU** manually go to Jira and copy the story content
-4. **YOU** paste it into the agent's chat (VS Code Copilot or Devin)
+4. **YOU** paste it into the agent's chat (VS Code Copilot)
 5. Agent analyzes what you pasted
 
 **Why this design?**
@@ -578,7 +578,7 @@ Auto-fetch from Jira? (yes/no): yes
 
 **The workflow:**
 ```
-Terminal (Orchestrator) → Agent (VS Code Chat or Devin)
+Terminal (Orchestrator) → Agent (VS Code Chat)
 ```
 
 **Step-by-step:**
@@ -597,22 +597,16 @@ Terminal (Orchestrator) → Agent (VS Code Chat or Devin)
    ```
    Run the jira-story-analyzer agent:
      - In VS Code with Copilot: Select "01-jira-story-analyzer" from agent dropdown
-     - In Devin Desktop: Use the prompt from .ai-agents/workflow/prompts/01-jira-story-analyzer.md
    ```
 
-   ## Notes ((**Folder Structure Explanation:**
-   - **VS Code Copilot agent list** → `.github/agents/` (contains `.agent.md` files with frontmatter metadata)
-   - **Devin Desktop prompts** → `.ai-agents/workflow/prompts/` (contains plain `.md` instruction files)
-   - **Why:** VS Code Copilot reads agent definitions from `.agent.md` files to build its dropdown, while Devin Desktop uses markdown prompts that you copy-paste.
-   - **Note:** If you only use VS Code Copilot, the prompts folder is optional (only needed for Devin Desktop).))
+   ## Notes (**Folder Structure Explanation:**
+   - **VS Code Copilot agent list** → `.github/agents/` (contains `.agent.md` files with frontmatter metadata))
 
-4. **You switch to VS Code or Devin:**
-   - Open Copilot chat (VS Code) OR
-   - Run Devin subagent
+4. **You switch to VS Code:**
+   - Open Copilot chat (VS Code)
 
 5. **You paste the story content in the AGENT'S CHAT:**
    - In VS Code Copilot chat: Paste the Jira story there
-   - In Devin: Paste the Jira story when the subagent asks
 
 6. **Agent analyzes and responds in the chat**
 
@@ -620,7 +614,7 @@ Terminal (Orchestrator) → Agent (VS Code Chat or Devin)
 
 **Summary:**
 - **Terminal:** For orchestrator commands and story key input
-- **Chat (VS Code/Devin):** For actual agent interaction and story content
+- **Chat (VS Code):** For actual agent interaction and story content
 
 ---
 

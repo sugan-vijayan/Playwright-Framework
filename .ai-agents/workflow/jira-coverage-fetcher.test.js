@@ -7,6 +7,7 @@ const {
   buildCoverageReport,
   extractText,
   getLinkedIssueReferences,
+  getOtherProjectTests,
   getTestsCoveringRequirement,
   parsePlanScenarios,
   validateIssueKey,
@@ -141,4 +142,23 @@ test("coverage report leaves verdicts for review and includes Xray steps", () =>
   assert.match(report, /\| 1\.1 \| Navigate to Leave \| To review \|/);
   assert.match(report, /PTR-37 - Open My Leave/);
   assert.match(report, /My Leave List is visible/);
+});
+
+test("coverage report also lists Tests that belong to other stories", () => {
+  const otherTests = getOtherProjectTests(
+    [
+      { jira: { key: "PTR-37", summary: "Linked" } },
+      { jira: { key: "PTR-38", summary: "Rejects | bad password" }, coverableIssues: { results: [{ jira: { key: "PTR-29" } }] } },
+    ],
+    new Set(["PTR-37"]),
+  );
+  assert.deepEqual(otherTests, [{ key: "PTR-38", summary: "Rejects | bad password", stories: ["PTR-29"] }]);
+
+  const report = buildCoverageReport(
+    { key: "EXAMPLE-1", jiraLinkedTestCount: 0, coverageTestCount: 0, testReferences: [] },
+    [{ id: "1.1", name: "Login" }],
+    [],
+    otherTests,
+  );
+  assert.match(report, /\| PTR-38 \| Rejects \\\| bad password \| PTR-29 \|/);
 });

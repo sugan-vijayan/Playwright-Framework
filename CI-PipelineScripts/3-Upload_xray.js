@@ -50,6 +50,29 @@ function parseXrayTitleKey(title, projectKey, storyKey) {
   return testKey;
 }
 
+/**
+ * Removes the tests marked on purpose with annotation { type: 'xray', description: 'none' }.
+ * An unmarked test without a key is kept, so addXrayTestKeys still stops the upload for it.
+ */
+function removeUnlinkedTests(junitXml, projectKey) {
+  const skippedTitles = [];
+  const linkedXml = junitXml.replace(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g, (testCase, attributes, body = '') => {
+    const isUnlinked = (body.match(/<property\b[^>]*>/gi) || []).some(
+      (tag) => getXmlAttribute(tag, 'name') === 'xray' && getXmlAttribute(tag, 'value') === 'none',
+    );
+    if (!isUnlinked) return testCase;
+
+    const title = getTestTitle(getXmlAttribute(attributes, 'name') || '');
+    if (new RegExp(`^${escapeRegex(projectKey)}-\\d+\\s+-`, 'i').test(title)) {
+      throw new Error(`Test has an Xray key but is also marked xray: none: "${title}". Remove the annotation. No results were uploaded.`);
+    }
+    skippedTitles.push(title);
+    return '';
+  });
+
+  return { linkedXml, skippedTitles };
+}
+
 function addXrayTestKeys(junitXml, projectKey, storyKey) {
   let testCaseCount = 0;
   let mappedTestCaseCount = 0;
@@ -176,7 +199,16 @@ async function main() {
     throw new Error(`JUnit report not found: ${filePath}`);
   }
 
-  const report = addXrayTestKeys(fs.readFileSync(filePath, 'utf8'), projectKey, storyKey);
+  const { linkedXml, skippedTitles } = removeUnlinkedTests(fs.readFileSync(filePath, 'utf8'), projectKey);
+  if (skippedTitles.length > 0) {
+    console.warn(`::warning title=Tests not in Xray::${skippedTitles.length} test(s) marked xray: none were not uploaded: ${skippedTitles.join('; ')}`);
+  }
+  if (skippedTitles.length > 0 && !/<testcase\b/.test(linkedXml)) {
+    console.warn('Every test in this run is marked xray: none. Nothing was uploaded to Xray.');
+    return;
+  }
+
+  const report = addXrayTestKeys(linkedXml, projectKey, storyKey);
   const token = await authenticate(clientId, clientSecret);
   const result = await uploadJunitReport({
     report,
@@ -186,6 +218,9 @@ async function main() {
   });
 
   console.log(`Imported JUnit results into Xray project ${projectKey}.`);
+  if (process.env.GITHUB_OUTPUT) {
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, 'uploaded=true\n');
+  }
   if (result.id) {
     console.log(`Xray Test Execution ID: ${result.id}`);
   }
@@ -201,4 +236,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { addXrayTestKeys, getTestTitle, parseXrayTitleKey };
+module.exports = { addXrayTestKeys, getTestTitle, parseXrayTitleKey, removeUnlinkedTests };

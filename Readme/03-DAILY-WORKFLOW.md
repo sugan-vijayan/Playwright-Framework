@@ -31,7 +31,6 @@ npm run qa:workflow
 
 **Terminal asks:** `Auto-fetch story from Jira using API? (yes/no)`
 # if vscode - after selecting the agent, type: "Analyze <STORY_KEY> for environment qaGe2" and press Enter.
-# in devin - type @01-jira-story-analyzer.md and type "Analyze <STORY_KEY> for environment qaGe2."
 # or 
  Analyze <STORY_KEY> for environment qaGe2.
  Read .ai-agents/workflow/reports/<STORY_KEY>-jira-story.md
@@ -53,7 +52,7 @@ npm run qa:workflow
 - Type: `yes` to continue
 
 **Then:**
-- Open VS Code Copilot chat OR Devin Desktop
+- Open VS Code Copilot chat
 - Select agent: `01-jira-story-analyzer`
 - Provide the story content (either from file or paste manually)
 
@@ -84,7 +83,7 @@ npm run qa:workflow
 - Type: `yes` to continue
 
 **Then:**
-- Open VS Code Copilot chat OR Devin Desktop
+- Open VS Code Copilot chat
 - Select agent: `02-playwright-test-planner`
 - Provide the analyzer output from Step 2
 - Review the generated test plan
@@ -127,7 +126,7 @@ npm run qa:workflow
 - Type: `yes` to continue
 
 **Then:**
-- Open VS Code Copilot chat OR Devin Desktop
+- Open VS Code Copilot chat
 - Select agent: `04-playwright-test-generator`
 - Agent generates Playwright test code
 - Tests saved to: `tests/` directory
@@ -155,7 +154,7 @@ npm run env:qaGe2
 
 **If tests fail:**
 - Type: `yes`
-- Open VS Code Copilot chat OR Devin Desktop
+- Open VS Code Copilot chat
 - Select agent: `05-playwright-test-healer`
 - Agent fixes the failing tests
 - Re-run tests to verify
@@ -171,7 +170,7 @@ npm run env:qaGe2
 - Type: `yes` to continue
 
 **Then:**
-- Open VS Code Copilot chat OR Devin Desktop
+- Open VS Code Copilot chat
 - Select agent: `06-xray-integration`
 - Agent creates test cases in Xray
 - Links test cases to Jira story

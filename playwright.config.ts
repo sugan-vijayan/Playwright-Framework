@@ -12,7 +12,7 @@ add below lines in tsconfig.json file
 */
 
 import * as path from 'node:path';
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
 import { loadEnvironment } from './Utlity-Helpers/load-environment';
 import { getAuthStorageStatePath } from './Utlity-Helpers/auth-storage-state';
 
@@ -51,11 +51,9 @@ export default defineConfig({
 
   ],
 
-  // timeout: 120 * 1000,  // comment this out to use default timeout of 30 seconds for all actions
-
-  // expect: { // comment this out to use default timeout of 5 seconds for assertions
-  //   timeout: 120 * 1000
-  // },
+  // The shared demo site is slow under load, so both limits are above Playwright's defaults (30s and 5s).
+  timeout: 90 * 1000,
+  expect: { timeout: 15 * 1000 },
 
 
   testDir: './tests',
@@ -73,11 +71,13 @@ export default defineConfig({
   ] : 0,
   retryStrategy: 'deferred',
 
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 2 : undefined,
+  /* CI runs 4 shards at once, so 1 worker each = 4 tests at a time on the shared site. */
+  workers: process.env.CI ? 1 : 2,
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
+    // Must stay first: masks login passwords before the other reporters see them.
+    ['./Utlity-Helpers/redact-secrets-reporter.ts'],
     ['list'],
     ['html', { open: 'never' }],
     ['json', { outputFile: 'test-results/report.json' }],
@@ -118,8 +118,10 @@ export default defineConfig({
 
 
 
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on',
+    /* A trace stores typed passwords and session cookies in readable form.
+       CI reports are shared, so trace is off there; use the screenshot and video instead.
+       Locally it is kept only for failed tests. Do not share the trace file. */
+    trace: process.env.CI ? 'off' : 'retain-on-failure',
   },
   // trace: 'retain-on-failure', // trace: 'on', // trace: 'off', //'on-first-retry'
 
@@ -170,7 +172,8 @@ export default defineConfig({
       name: 'chromium',
       testIgnore: [
         '**/04LoginpageAuthStorage.spec.ts',
-        '**/05AdminUserSearch.storageState.spec.ts'
+        '**/05AdminUserSearch.storageState.spec.ts',
+        '**/seed.spec.ts', // empty starting point for the Playwright MCP agents, not a test
         // '**/PTR-30-my-leave.spec.ts'
       ],
       use: {

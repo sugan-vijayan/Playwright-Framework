@@ -1,7 +1,7 @@
 // Keys in this file (PTR-1 story, PTR-7, PTR-45, PTR-88) are sample test data, not real Xray Tests. PTR is kept because the upload script checks the project.
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { addXrayTestKeys, getTestTitle, parseXrayTitleKey } = require('./3-Upload_xray');
+const { addXrayTestKeys, getTestTitle, parseXrayTitleKey, removeUnlinkedTests } = require('./3-Upload_xray');
 
 test('uses only the test title, not the describe block', () => {
   assert.equal(getTestTitle('PTR-1 My Leave › PTR-45 - should show the dashboard'), 'PTR-45 - should show the dashboard');
@@ -83,4 +83,37 @@ test('skips the story-key guard when no story key is given', () => {
   const mappedXml = addXrayTestKeys(junitXml, 'PTR', '');
 
   assert.match(mappedXml, /<property name="test_key" value="PTR-1"\/>/);
+});
+
+const UNLINKED = '<properties><property name="xray" value="none"></property></properties>';
+
+test('leaves out only the tests marked xray: none, and names them', () => {
+  const junitXml =
+    '<testsuite>' +
+    '<testcase name="Login › PTR-45 - should log in"></testcase>' +
+    `<testcase name="Dashboard › opens the dashboard">${UNLINKED}</testcase>` +
+    '</testsuite>';
+
+  const { linkedXml, skippedTitles } = removeUnlinkedTests(junitXml, 'PTR');
+
+  assert.deepEqual(skippedTitles, ['opens the dashboard']);
+  assert.match(addXrayTestKeys(linkedXml, 'PTR', ''), /value="PTR-45"/);
+  assert.doesNotMatch(linkedXml, /opens the dashboard/);
+});
+
+test('still rejects a test without a key when it is not marked', () => {
+  const junitXml =
+    '<testsuite><testcase name="PTR-45 - should log in"/><testcase name="forgotten test"></testcase></testsuite>';
+
+  const { linkedXml, skippedTitles } = removeUnlinkedTests(junitXml, 'PTR');
+
+  assert.deepEqual(skippedTitles, []);
+  assert.throws(() => addXrayTestKeys(linkedXml, 'PTR', ''), /does not start with an Xray Test key/);
+});
+
+test('rejects a test that has a key and is also marked xray: none', () => {
+  assert.throws(
+    () => removeUnlinkedTests(`<testcase name="PTR-45 - should log in">${UNLINKED}</testcase>`, 'PTR'),
+    /also marked xray: none/,
+  );
 });

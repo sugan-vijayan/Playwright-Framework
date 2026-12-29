@@ -40,7 +40,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    P[Pull request to main] --> L[Label env:qaGe2 and tag:smoke]
+    P[Pull request to main] --> L[Label env:qaGe2 and tag:@smoke]
     L --> GA[GitHub Actions runs 4 shards<br/>npm ci + npm run env:&lt;name&gt;]
     GA --> M[Merge blob reports]
     M --> X[Xray upload, Jira comment, email]

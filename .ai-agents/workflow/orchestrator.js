@@ -4,9 +4,8 @@
  * AI QA Workflow Orchestrator
  *
  * This script coordinates the AI QA workflow with human approval gates.
- * It can work with:
+ * It works with:
  * - GitHub Copilot agents in VS Code (.github/agents/)
- * - Devin Desktop with custom prompts (.ai-agents/workflow/prompts/)
  *
  * Workflow:
  * 1. Jira Story Analyzer → Approval →
@@ -27,7 +26,7 @@ const readline = require('readline');
 let fetchJiraStory;
 try {
   fetchJiraStory = require('./jira-fetcher').fetchJiraStory;
-} catch (error) {
+} catch {
   console.warn('Warning: jira-fetcher not available. Auto-fetch will not work.');
   fetchJiraStory = null;
 }
@@ -42,23 +41,6 @@ const REPORTS_DIR = path.join(WORKFLOW_DIR, 'reports');
     fs.mkdirSync(dir, { recursive: true });
   }
 });
-
-// Helper functions for file-based communication
-function writeAgentOutput(jiraKey, stepName, content) {
-  const filename = `${jiraKey}-${stepName}.md`;
-  const filepath = path.join(REPORTS_DIR, filename);
-  fs.writeFileSync(filepath, content);
-  return filepath;
-}
-
-function readAgentOutput(jiraKey, stepName) {
-  const filename = `${jiraKey}-${stepName}.md`;
-  const filepath = path.join(REPORTS_DIR, filename);
-  if (fs.existsSync(filepath)) {
-    return fs.readFileSync(filepath, 'utf8');
-  }
-  return null;
-}
 
 const rl = readline.createInterface({
   input: process.stdin,
@@ -177,7 +159,6 @@ async function main() {
 
     logInfo('Run the jira-story-analyzer agent:');
     console.log('  - In VS Code with Copilot: Select "01-jira-story-analyzer" from agent dropdown');
-    console.log('  - In Devin Desktop: Use the prompt from .ai-agents/workflow/prompts/01-jira-story-analyzer.md');
     console.log(`  Input: Jira Story Key: ${jiraKey}, Environment: ${environment}`);
 
     if (storyContent) {
@@ -506,7 +487,7 @@ async function main() {
     console.log('  1. Review all generated files:');
     console.log(`     - Test plan: ${planFile}`);
     console.log(`     - Xray coverage review: ${coverageReportFile}`);
-    console.log(`     - Xray Test-key mapping: ${xrayMappingFile}`);
+    console.log(`     - Xray Test-key mapping: ${xrayReportFile}`);
     console.log(`     - Exploration: ${explorerFile}`);
     console.log('     - Generated tests: tests/ directory');
     console.log('  2. Make any necessary adjustments');
