@@ -144,6 +144,7 @@ Keys always come from Jira. If your story is 200 and a colleague creates 201 to 
 
 - Rules for every step: `.claude/qa-guide.md`.
 - `.claude/settings.json` blocks Claude from reading `.env` files and saved logins, and makes it ask before any Xray upload.
+  - **Why we need it:** `qa-guide.md` tells Claude the rules, and `settings.json` enforces the most important ones, like a sign and a lock on the same door. It holds no passwords, so it is safe in Git. It works only for Claude, not for Copilot. Do not delete it.
 - Claude never commits, pushes or deletes files in this workflow.
 - Plans and reports stay on your machine, because they hold Jira content and Git ignores them.
 
