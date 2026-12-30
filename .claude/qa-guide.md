@@ -40,6 +40,12 @@ Never: delete files, commit, push, weaken an assertion, or edit another story's 
 
 Ask only what the story, plan, code and app cannot answer. Give your recommended answer with each question. If an assumption is safe, write it in the plan and carry on.
 
+## Show progress
+
+- At the start of a step, say what will happen, in order, and roughly how long it takes.
+- Say it when a part finishes, and when something takes longer than expected, with the reason. Never leave the human waiting without a word.
+- If the human sends a message while you work, answer it first.
+
 ## Secrets
 
 - Never open, print or copy `.env*` files or `Utlity-Helpers/StorageStateAuth/`. The npm scripts load what they need.
@@ -58,6 +64,9 @@ Ask only what the story, plan, code and app cannot answer. Give your recommended
 - URLs come from `Utlity-Helpers/env.ts`. No absolute URLs in specs.
 - No `waitForTimeout` or `networkidle`. Use web-first assertions.
 - Every test asserts a business outcome, not only that a page loaded.
+- A page can look finished before its data arrives. When a check depends on data from a service, wait for that answer and check its status.
+- Write flat tests. Use `test.describe` only when a group really needs it, for example one logged-out test in a logged-in file. Use serial mode only when a test depends on the one before it, and say why.
+- Never check the name of the logged-in user. The demo site changes it. Prove the state by address, heading or feature content.
 - If an important element has no role, label or test id, list it in the exploration report so developers can add one.
 - API tests use the `request` fixture from `pages/customFixtures/fixtures`, not `page` or `pageObjects`. Assert the status, the fields that matter and the changed state, never the status alone. The API address comes from `Utlity-Helpers/env.ts`; if it is not there, ask which variable to use.
 - `test.skip` and `test.fixme` need a comment with actual and expected behaviour.

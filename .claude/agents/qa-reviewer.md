@@ -22,8 +22,8 @@ Read the story, the readiness report, the plan and the coverage report.
 - Entry and exit criteria are present and can be measured. They are not weaker than the template.
 
 **Scenarios**
-- Every acceptance criterion has a scenario or an existing Xray Test. Nothing is outside the story.
-- Important negative, boundary, role, state and corner cases are not missing. Name the exact case.
+- Every acceptance criterion has a scenario or an existing Xray Test. A scenario that is not in a criterion is an edge case of the same feature, such as refresh, back and forward, or access while logged out. It is marked "Not in a criterion", its result is not a guess, and there are only a few. Nothing else is outside the story.
+- Important negative, boundary, role, state and corner cases are not missing. Name the exact case. A useful edge case that can be tested is a scenario, not an entry under "Edge cases left out". Each entry there has a reason that fits.
 - Each scenario is independent, uses the lowest level that proves the result, and has clear steps, test data, a business result and a "Fails if" line that would really catch the defect.
 - Priority and tag follow the guide's definitions.
 - Security cases stay inside the guide's limits.
@@ -39,6 +39,8 @@ Read the story, the plan, the exploration report, the story's specs and the page
 - The comment and title match the guide's format.
 - The guide's Framework, Test data, Login and Secrets rules are followed.
 - Each test asserts the business result and would fail for the plan's "Fails if" line. Look for assertions that always pass, results that are never awaited, and conditions that skip a check.
+- A check on loaded data waits for the service's answer, so it cannot pass on what the page shows before the data arrives. The exploration report says what a slow service and other window sizes look like.
+- No test checks the logged-in user's name. `test.describe` and serial mode are used only where they are needed.
 - Each test can run alone, in any order, in parallel and again. Data it creates is unique and cleaned up.
 - Locators match the exploration report. No page object or method repeats an existing one.
 - Specs that use the saved session are in both project lists in `playwright.config.ts`.

@@ -2,17 +2,62 @@
 
 Three commands and one independent reviewer take a Jira story to traced, automated tests. You approve at every point that matters.
 
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables and pictures. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off. If a picture shows only code, install the extension "Markdown Preview Mermaid Support". GitHub needs no setup.
+
+**Colours:** purple = Claude, green = the reviewer, gray = you or another system.
+
+```mermaid
+flowchart TB
+    S([Jira story]) --> P1
+
+    subgraph P1[Step 1: is it ready, and what do we test?]
+        direction LR
+        A1["/qa-1-plan<br/>Story ready? Test plan.<br/>Remove repeats in Xray"] --> R1["Review the plan<br/>Any case missing?<br/>Every criterion covered?"] --> H1["You approve<br/>the plan"]
+    end
+
+    P1 --> P2
+    subgraph P2[Step 2: write tests we can trust]
+        direction LR
+        A2["/qa-2-automate<br/>Explore, write, fix,<br/>run 3 times"] --> R2["Review the tests<br/>Do they match the plan?<br/>Can they really fail?"] --> H2["You run once,<br/>then approve the upload"]
+    end
+
+    P2 --> P3
+    subgraph P3[Step 3: link everything in Jira]
+        direction LR
+        A3["/qa-3-xray<br/>Create tests in Xray.<br/>Real keys in titles"] --> R3["Review the keys<br/>Right key, right test?<br/>Nothing missing?"] --> H3["You push and<br/>start the GitHub run"]
+    end
+
+    P3 --> G["GitHub pipeline<br/>Code checks, tests"] --> X["Results in the<br/>Test Execution"] --> E([Email report])
+
+    classDef claude fill:#EEEDFE,stroke:#534AB7,color:#26215C
+    classDef review fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+    classDef you fill:#EFEFEF,stroke:#5E5E5E,color:#2C2C2C
+    classDef step fill:none,stroke:#878787
+    class A1,A2,A3 claude
+    class R1,R2,R3 review
+    class S,H1,H2,H3,G,X,E you
+    class P1,P2,P3 step
 ```
-Jira story
-   |
-/qa-1-plan       is the story ready? > strategy > scenarios > compare with Xray > REVIEW > you approve
-   |
-/qa-2-automate   explore app > write tests > REVIEW > run, find causes, fix > prove stable > you run once
-   |
-/qa-3-xray       exit criteria met? > you approve > create in Xray > real keys in titles > REVIEW the trace
-   |
-You commit and push > CI runs > Xray shows pass or fail
-```
+
+### Who does what
+
+| Step | Claude does | Reviewer checks | You do |
+|---|---|---|---|
+| **1. Plan** | Reads the story, says if it is ready, writes the test plan, removes repeats found in Xray | Is every criterion covered? Is an important case missing? | Approve the plan |
+| **2. Automate** | Explores the page, writes and fixes the tests, runs them 3 times | Do the tests match the plan? Can they really fail? | Run them once, then approve the upload |
+| **3. Xray** | Creates the tests in Jira, puts the real keys in the titles | Does every test have the right key? | Push, and start the GitHub run |
+| **GitHub** | Not involved: the pipeline runs the code checks and tests, updates the Test Execution and sends the email | `test-gate` blocks a merge when something fails | Read the result |
+
+The reviewer only reads and never changes a file. If it finds a real problem, Claude fixes it and the reviewer checks again before the work reaches you.
+
+### Example: story PTR-30 (30 December 2026)
+
+| Step | Result |
+|---|---|
+| Plan | Ready with assumptions, 7 scenarios, no repeats. Review passed |
+| Automate | The first review **failed**: one test could pass even when the search failed. Fixed; then 21 of 21 runs passed |
+| Xray | `PTR-47` to `PTR-53` created and linked. Review passed |
+| GitHub | Smoke run green, results in the Test Execution, email received |
 
 ## How to run
 
@@ -35,6 +80,8 @@ Give the story key and the environment every time. Nothing is remembered between
 | `NOT READY` | It stops with questions for the product owner. No plan is written |
 
 After `NOT READY`, answer the questions in the chat, or update the story in Jira and run step 1 again. The readiness report is saved each time, so you can show why a story was sent back.
+
+Edge cases that the story does not mention, such as refresh, back and forward, are found in this step. The 1 to 3 most useful ones become `@regression` tests. What cannot be tested now is listed in the plan with the reason, so you see it before you approve.
 
 The plan holds the full test strategy: scope, approach, environment, browser, test data, risks, entry criteria and exit criteria. Each scenario has a priority based on risk, a smoke or regression tag, its test data, and what must make it fail.
 
@@ -115,6 +162,5 @@ Keys always come from Jira. If your story is 200 and a colleague creates 201 to 
 - Exploring in another environment needs `test_env` set before Claude starts; step 2 checks this and tells you what to do.
 - CI uses the Jira project key `PTR`. For another project, add the GitHub variable `XRAY_PROJECT_KEY`.
 - Tests run on Chromium only. API tests need an API address in the environment files first. A full accessibility scan needs an extra package.
-- First real story: `PTR-30` on 2026-12-30, through all three steps.
 
 The Copilot agents in `.github/agents/` are a separate, older workflow.

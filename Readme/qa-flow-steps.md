@@ -1,5 +1,7 @@
 # QA Flow: Steps to Follow
 
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off.
+
 From a Jira story to automated tests in Xray: 3 commands, with your approval in between.
 
 The example uses story `PTR-30` and environment `qaGe2`. For another story, change the key and the environment in every command. The full guide is [claude-workflow.md](../claude-workflow.md).

@@ -1,5 +1,7 @@
 # Playwright Framework for OrangeHRM
 
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off.
+
 TypeScript + Playwright Test framework for end-to-end tests of the OrangeHRM demo application. All environments point to the same demo site today, but the structure supports separate QA, staging and production sites.
 
 ## Quick start

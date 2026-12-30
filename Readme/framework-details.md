@@ -1,5 +1,7 @@
 # Framework Details
 
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off.
+
 How the framework works, file by file. To set up and run the tests, start with [Readme.md](../Readme.md).
 
 | Section | Read it when |

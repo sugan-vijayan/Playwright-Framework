@@ -1,5 +1,7 @@
 # Notes: MCP config files
 
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off.
+
 The repo has two MCP config files that define the same `playwright-test` server.
 
 | File               | Read by                             | Top-level key | Notes |

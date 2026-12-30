@@ -1,5 +1,7 @@
 # Jira/Xray Connection Options
 
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off.
+
 This note describes two ways to access Jira/Xray for the QA workflow. Use it to record the team's decision and implementation notes. Never put passwords, API tokens, client secrets, or other credentials in this file.
 
 ## Resolving "To review" coverage statuses

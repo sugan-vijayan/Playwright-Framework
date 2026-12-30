@@ -12,7 +12,8 @@ Environment: <ENV>. Date: <date>.
 - Start page: <path, no host>
 - Confirmed locators: <element: locator>
 - What happens: <action, then result>
-- Waits and states: <loading, message, empty state>
+- Waits and states: <loading, message, empty state, and what shows while a slow service has not answered>
+- Window sizes: <what differs in a small and a large window>
 - Page object: <existing method to reuse, or new method needed>
 
 ## Console errors and failed requests

@@ -12,6 +12,7 @@ Status: Draft
 ### Scope
 - In scope: <features, roles, criteria>
 - Out of scope: <with the reason>
+- Edge cases left out: <only what cannot be tested now or has almost no value, with the reason; useful ones are scenarios>
 - Stays manual: <with the reason>
 
 ### Approach
@@ -46,7 +47,7 @@ Status: Draft
 ## Scenarios
 ### 1. <group>
 #### 1.1 <scenario name>
-- **Acceptance criterion:** AC1
+- **Acceptance criterion:** AC1 | Not in a criterion: <edge case, and why it matters>
 - **Priority:** P1
 - **Type:** Functional | Negative | Boundary | Security | Accessibility | Performance
 - **Level:** UI | API

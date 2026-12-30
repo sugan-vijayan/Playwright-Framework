@@ -1,5 +1,7 @@
 # Knowledge Transfer: Running the Test Suite with Docker (QAOps)
 
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables and pictures. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off. If a picture shows only code, install the extension "Markdown Preview Mermaid Support". GitHub needs no setup.
+
 **Audience:** anyone on the QA team, or the manager, who needs to run the OrangeHRM Playwright tests on their own machine with one command.
 
 **You will learn:**

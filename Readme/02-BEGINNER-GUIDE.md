@@ -1,4 +1,7 @@
 # Current State (Manual Orchestration)
+
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off.
+
 Human → Terminal → Agent 1 → Human → Agent 2 → Human → Agent 3...
 
 # (# Idea : Desired State (Agentic Orchestration)

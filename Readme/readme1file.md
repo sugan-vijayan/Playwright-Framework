@@ -1,5 +1,7 @@
 # Interview Notes: Playwright Framework
 
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off.
+
 How to use: say the short answer first. Give the layers only if they ask for more. Words in **bold** are the ones to remember.
 
 ## Short answer (30 seconds)

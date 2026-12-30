@@ -2,6 +2,61 @@
 
 How `.github/workflows/playwright.yml` decides where and what to test. If this page and the workflow disagree, the workflow wins.
 
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables and pictures. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off. If a picture shows only code, install the extension "Markdown Preview Mermaid Support". GitHub needs no setup.
+
+**Colours:** purple = runs the tests and reports, green = a check that can stop you, gray = a start or a result.
+
+```mermaid
+flowchart TB
+    subgraph START[How a run starts]
+        direction LR
+        T1["You: Run workflow<br/>environment, tag, story key"]
+        T2["Pull request to main<br/>one env label"]
+        T3["Every night, once on main<br/>qaGe2, all tests"]
+        T1 ~~~ T2 ~~~ T3
+    end
+
+    START --> ENV["1. resolve-env<br/>Environment, tag?<br/>Is prod confirmed?"]
+    START --> CODE["Code checks<br/>Types, lint,<br/>script unit tests"]
+
+    ENV -- not allowed --> STOP["Stopped before any test"]
+    ENV -- allowed --> TESTS["2. Tests on 4 machines<br/>for example npm run env:qaGe2,<br/>filtered by the tag"]
+
+    TESTS --> REPORT
+    subgraph REPORT[3. One report for everyone]
+        direction LR
+        M["Merge the<br/>4 reports"] --> X["Send results<br/>to Xray"] --> J["Comment on the<br/>Test Execution"] --> K["Save the report<br/>for 7 days"] --> E["Send<br/>the email"]
+    end
+
+    REPORT --> GATE{"4. test-gate<br/>All green?"}
+    CODE --> GATE
+    GATE -- yes --> OK(["Merge is allowed"])
+    GATE -- no --> NO(["Merge is blocked"])
+
+    classDef run fill:#EEEDFE,stroke:#534AB7,color:#26215C
+    classDef check fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+    classDef plain fill:#EFEFEF,stroke:#5E5E5E,color:#2C2C2C
+    classDef box fill:none,stroke:#878787
+    class TESTS,M,X,J,K,E run
+    class ENV,CODE,GATE check
+    class T1,T2,T3,STOP,OK,NO plain
+    class START,REPORT box
+```
+
+### What each job does
+
+| Job | What it does | If it fails |
+|---|---|---|
+| **1. resolve-env** | Reads the environment and tag. Blocks a wrong choice, and `prod` without `confirm_prod = yes` | No test runs, and the merge is blocked |
+| **Code checks** | Type check, lint and script unit tests. Starts at once and waits for no other job | The tests still run, but the merge is blocked |
+| **2. Tests** | Runs `npm run env:<name>` in 4 parts at the same time. Each machine gets only that environment's login | The report is still made, and the merge is blocked |
+| **3. Report** | Merges the 4 parts, updates Xray, comments on the Test Execution (`PTR-5` by default), saves the report and sends the email | The merge is blocked. A failed email alone does not block it |
+| **4. test-gate** | Always runs last and looks at all the jobs above | This is the one check that branch protection needs |
+
+### Example: run 77 (30 December 2026)
+
+Manual run on the working branch, `qaGe2`, `@smoke`: all jobs green, 9 of 9 tests passed (5 login, 4 My Leave), results in the Test Execution, email received.
+
 ## What runs when
 
 | Trigger | Environment | Tests |

@@ -25,19 +25,22 @@ API scenarios go to `tests/api-<feature>.spec.ts`, never into a UI spec. In the 
 Walk **every** planned scenario, not only the first, with the `mcp__playwright-test__browser_*` tools.
 - This browser uses the `test_env` that Claude was started with (`qaGe2` if unset). Check it with `echo $test_env`. If it is not `<ENV>`, stop and tell the human to set `"env": { "test_env": "<ENV>" }` in `.claude/settings.local.json` and restart Claude.
 - It is logged in as admin. Do not submit anything that changes shared data unless a scenario needs it.
+- The tests run headless in a small window, because the config sets no fixed size. So look at each screen once in a small and once in a large window (`browser_resize`). A page can show cards instead of a table, or start with a panel closed.
+- For every screen that loads data, look once with a slow service: delay its request by a few seconds with `browser_route` or `page.route`. Record what shows before the answer arrives. If the page looks finished too early, the test must wait for the answer, not only for the spinner.
+- A new browser context copies the saved login. To explore logged out, open it with an empty session: `storageState: { cookies: [], origins: [] }`.
 - Confirm each locator, message and state on the page. Never guess one. Note loading states, console errors and failed requests.
 - If the app contradicts the plan, do not adapt the plan. Collect the differences and ask.
 
-Record it in `.ai-agents/workflow/reports/<KEY>-exploration.md` with the template in `report-templates.md` in this folder.
+Record it in `.ai-agents/workflow/reports/<KEY>-exploration.md` with the template in `report-templates.md` in this folder. Then close the exploration browser. An open one locks `test-results/`, and the next test run waits without a message; if a run does not start, check this first, and stop only the browser you opened.
 
 ## 3. Write the tests
-Follow the guide's Framework, Test format and Test data rules, page objects first. Study `tests/01Loginpage.spec.ts`, `pages/loginPage.ts` and `pages/customFixtures/fixtures.ts` for the pattern.
+Follow the guide's Framework, Test format and Test data rules, page objects first. Study `tests/01Loginpage.spec.ts`, `pages/loginPage.ts` and `pages/customFixtures/fixtures.ts` for the pattern. The login spec is older and uses `test.describe`; new specs are flat (see the guide).
 - Cover every scenario in the plan and nothing outside it. If one cannot be automated, list it in the test report with the reason; never leave it out silently.
 - Put a short comment with the plan's step text above each step.
 - Add a new spec that uses the saved session to both `chromium-authenticated.testMatch` and `chromium.testIgnore` in `playwright.config.ts`. An existing spec keeps its project, so do not put logged-in tests in a logged-out spec.
 
 ## 4. Check and review
-Run `npm run typecheck` and `npm run lint`. Run `npx playwright test <spec files> --list` and confirm that every scenario appears exactly once, in the right project. Then run the `qa-reviewer` agent on the `specs` gate, fix valid findings, and review once more if there was a blocker or major finding.
+Run `npm run typecheck` and `npm run lint`. Run `npx playwright test <spec files> --list --reporter=list` (without `--reporter=list` it replaces the real results in `test-results/`) and confirm that every scenario appears exactly once, in the right project. Then run the `qa-reviewer` agent on the `specs` gate, fix valid findings, and review once more if there was a blocker or major finding.
 
 ## 5. Run and find the cause
 Run only this story's spec files with `test_env` set to `<ENV>`. For each failure, read the error first, then look at the live page, console and network. Classify it before changing anything:
