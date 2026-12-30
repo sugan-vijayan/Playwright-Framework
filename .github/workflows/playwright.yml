@@ -131,12 +131,12 @@ jobs:
   # before its check has finished, so a real bug is missed.
   #
   # Where it fits:
-  #   JOB 1 (environment)
-  #     |-- Code checks (this job)
-  #     |-- JOB 2 (tests, 4 shards) --> JOB 3 (report, Xray, Jira, email)
-  #     '--> JOB 4 (test-gate): all of them must be green
+  #   JOB 1 (environment) --> JOB 2 (tests, 4 shards) --> JOB 3 (report, Xray, Jira, email) --.
+  #                                                                                           |--> JOB 4 (test-gate)
+  #   Code checks (this job) -----------------------------------------------------------------'
   #
-  # It runs at the same time as the tests, so it does not slow them down.
+  # It starts on its own and waits for no other job, so it does not slow the tests down.
+  # test-gate needs all of them to be green.
   # If it fails, the tests still run, but test-gate fails and blocks the merge.
   # Run the same three checks on your machine before you push: npm run check
   # ------------------------------------------------------------------
