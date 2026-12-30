@@ -45,7 +45,8 @@ TypeScript + Playwright Test framework for end-to-end tests of the OrangeHRM dem
 | `CI-PipelineScripts/` | Jira and Xray scripts, report summary and email |
 | `.github/workflows/` | The CI pipeline |
 | `.claude/` | The Claude QA steps and reviewer |
-| `.github/agents/`, `.ai-agents/` | The Copilot agents, shared rules, plans and reports |
+| `.github/agents/`, `.github/skills/` | The Copilot QA steps, rules and agents, see [copilot-workflow.md](copilot-workflow.md) |
+| `.ai-agents/workflow/` | Jira scripts, plans and reports, used by Claude and Copilot |
 | `Certificates/` | Dummy certificates for optional SSL setup |
 | `Readme/` | Detailed guides and notes |
 | `playwright.config.ts` | All Playwright settings |

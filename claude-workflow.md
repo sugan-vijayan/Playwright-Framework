@@ -163,4 +163,4 @@ Keys always come from Jira. If your story is 200 and a colleague creates 201 to 
 - CI uses the Jira project key `PTR`. For another project, add the GitHub variable `XRAY_PROJECT_KEY`.
 - Tests run on Chromium only. API tests need an API address in the environment files first. A full accessibility scan needs an extra package.
 
-The Copilot agents in `.github/agents/` are a separate, older workflow.
+GitHub Copilot has its own separate files and guide: [copilot-workflow.md](copilot-workflow.md).

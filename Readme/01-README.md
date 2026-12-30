@@ -1,6 +1,6 @@
 # AI QA Agents Setup (Copilot)
 
-> This folder describes the older Copilot workflow. For Claude Code, use [claude-workflow.md](../claude-workflow.md).
+> **Old page:** the Copilot agents 01 to 07 and the `npm run qa:workflow` script described here were removed on 30 December 2026, so these steps no longer work. For Copilot, use [copilot-workflow.md](../copilot-workflow.md). For Claude Code, use [claude-workflow.md](../claude-workflow.md).
 
 This directory contains the complete AI QA workflow system for automated E2E test generation. All components are consolidated under `.ai-agents/` for a clean, organized structure.
 

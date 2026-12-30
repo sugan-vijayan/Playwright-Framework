@@ -235,7 +235,7 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 - `.github/workflows/copilot-setup-steps.yml` — Bootstrap workflow that installs dependencies and Playwright browsers for Copilot/agent setup.
   - Why: prepares the repository environment for AI/Copilot-assisted work.
   - Used by: GitHub Actions/Copilot setup steps.
-- `.github/agents/` — The older GitHub Copilot agent definitions, separate from the Claude workflow. They are not part of the normal test runtime.
+- `.github/agents/` and `.github/skills/` — The GitHub Copilot agents and slash commands. `qa-1-plan`, `qa-2-automate`, `qa-3-xray` and `qa-copilot-reviewer` are the new three-step flow, with their rules in `.github/qa-guide.md` (see [copilot-workflow.md](../copilot-workflow.md)). They are not part of the normal test runtime.
   - Why: supports AI-assisted test planning, generation, and failure healing.
   - Used by: GitHub Copilot/agent tooling when enabled.
 - `.vscode/mcp.json` — Configures the Playwright test MCP server for IDE/AI-assisted test work.

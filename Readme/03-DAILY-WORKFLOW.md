@@ -2,6 +2,8 @@
 
 > **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off.
 
+> **Old page:** the Copilot agents 01 to 07 and the `npm run qa:workflow` script described here were removed on 30 December 2026, so these steps no longer work. For Copilot, use [copilot-workflow.md](../copilot-workflow.md). For Claude Code, use [claude-workflow.md](../claude-workflow.md).
+
 Human → Terminal → Agent 1 → Human → Agent 2 → Human → Agent 3...
 
 # (# Idea : Desired State (Agentic Orchestration)

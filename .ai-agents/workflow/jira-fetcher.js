@@ -1,8 +1,8 @@
 /**
- * Jira Story Fetcher (JavaScript version for orchestrator)
+ * Jira Story Fetcher
  *
  * Helper function to fetch Jira story content using API credentials.
- * Used by the orchestrator to auto-fetch stories instead of manual copy/paste.
+ * Used by step 1 (qa-1-plan) in Claude Code and GitHub Copilot instead of manual copy/paste.
  */
 
 const https = require('https');
@@ -189,19 +189,15 @@ module.exports = { fetchJiraStory };
  * story content from Jira into the chat.
  *
  * USAGE:
- * - Called by the orchestrator (.ai-agents/workflow/orchestrator.js)
- * - Run directly: npm run jira:story -- <STORY_KEY> (used by the Claude step /qa-1-plan)
- * - Used when user selects "Auto-fetch story from Jira using API?" in the workflow
+ * - Run directly: npm run jira:story -- <STORY_KEY> (used by step 1, qa-1-plan)
  * - Requires environment variables: JIRA_BASE_URL, JIRA_USER_EMAIL, JIRA_API_TOKEN
  *
  * WORKFLOW:
- * 1. User runs: npm run qa:workflow
- * 2. Orchestrator prompts for Jira story key (e.g., PTR-200)
- * 3. User chooses auto-fetch option
- * 4. This function calls Jira API with credentials
- * 5. Returns formatted story content with summary, description, acceptance criteria
- * 6. Orchestrator saves to .ai-agents/workflow/reports/<key>-jira-story.md
- * 7. AI agents read this file for story analysis
+ * 1. Step 1 runs: npm run jira:story -- <STORY_KEY>
+ * 2. This script calls the Jira API with credentials
+ * 3. It formats the summary, description and acceptance criteria
+ * 4. It saves them to .ai-agents/workflow/reports/<key>-jira-story.md
+ * 5. AI agents read this file for story analysis
  *
  * ENVIRONMENT VARIABLES REQUIRED:
  * - JIRA_BASE_URL: Your Jira instance URL (e.g., https://yourcompany.atlassian.net)

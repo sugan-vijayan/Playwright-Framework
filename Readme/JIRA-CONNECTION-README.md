@@ -25,7 +25,7 @@ Example:
 | 2.3 | Confirm dynamic branching does not assume a fixed count | Missing - PTR-34 - PTR-34 has no dynamic branching verification |
 ```
 
-Before continuing the orchestrator, no scenario may remain as `To review`, `Partial`, `Duplicate`, or `Unclear`. If the workflow reports:
+Before the Tests are created in Xray, no scenario may remain as `To review`, `Partial`, `Duplicate`, or `Unclear`. If the workflow reports:
 
 ```text
 Coverage report still contains scenarios marked "To review"
