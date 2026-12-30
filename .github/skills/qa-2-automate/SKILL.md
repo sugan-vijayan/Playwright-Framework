@@ -38,7 +38,7 @@ Record it in `.ai-agents/workflow/reports/<KEY>-exploration.md` with the templat
 ## 3. Write the tests
 Follow the guide's Framework, Test format and Test data rules, page objects first. Study `tests/01Loginpage.spec.ts`, `pages/loginPage.ts` and `pages/customFixtures/fixtures.ts` for the pattern. The login spec is older and uses `test.describe`; new specs are flat (see the guide).
 - Cover every scenario in the plan and nothing outside it. If one cannot be automated, list it in the test report with the reason; never leave it out silently.
-- Put a short comment with the plan's step text above each step.
+- Put one `/* */` block above each test with the precondition (if any), the numbered steps and the expected result from the plan. Put no comments on the step lines inside the test. The `// scenario` line stays between the block and `test(`. Example: `tests/PTR-30-my-leave.spec.ts`.
 - Add a new spec that uses the saved session to both `chromium-authenticated.testMatch` and `chromium.testIgnore` in `playwright.config.ts`. An existing spec keeps its project, so do not put logged-in tests in a logged-out spec.
 
 ## 4. Check and review
