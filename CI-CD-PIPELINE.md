@@ -10,7 +10,7 @@ How `.github/workflows/playwright.yml` decides where and what to test. If this p
 | Nightly, 20:30 UTC | `qaGe2` | All |
 | Manual (**Actions > Playwright Tests > Run workflow**) | Your choice | Your choice |
 
-These choices apply only inside the one file that `npm run env:<name>` runs: `01Loginpage.spec.ts`. A new spec runs here only after its file is added to the script in `package.json`.
+These choices apply only inside the files that `npm run env:<name>` runs: `01Loginpage.spec.ts`, and on `qaGe2` also `PTR-30-my-leave.spec.ts`. A new spec runs here only after its file is added to the script in `package.json`.
 
 Pushes do not start a run. The nightly run starts only after the workflow is on the default branch.
 

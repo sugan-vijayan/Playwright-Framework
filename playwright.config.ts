@@ -179,7 +179,7 @@ export default defineConfig({
         '**/04LoginpageAuthStorage.spec.ts',
         '**/05AdminUserSearch.storageState.spec.ts',
         '**/seed.spec.ts', // empty starting point for the Playwright MCP agents, not a test
-        // '**/PTR-30-my-leave.spec.ts'
+        '**/PTR-30-my-leave.spec.ts',
       ],
       use: {
         browserName: "chromium",
@@ -195,7 +195,8 @@ export default defineConfig({
       name: 'chromium-authenticated',
       testMatch: [
         '**/04LoginpageAuthStorage.spec.ts',
-        '**/05AdminUserSearch.storageState.spec.ts'
+        '**/05AdminUserSearch.storageState.spec.ts',
+        '**/PTR-30-my-leave.spec.ts',
         // '**/PTR-30-*.spec.ts'
       ],
       use: {

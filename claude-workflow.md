@@ -111,10 +111,10 @@ Keys always come from Jira. If your story is 200 and a colleague creates 201 to 
 
 ## Known limits
 
-- CI calls `npm run env:<name>`, and each of those runs one fixed spec file. Step 3 asks whether to add the new file; until then, a new spec does not run in CI.
+- CI calls `npm run env:<name>`, and each of those runs only the spec files named in it. Step 3 asks whether to add the new file; until then, a new spec does not run in CI.
 - Exploring in another environment needs `test_env` set before Claude starts; step 2 checks this and tells you what to do.
 - CI uses the Jira project key `PTR`. For another project, add the GitHub variable `XRAY_PROJECT_KEY`.
 - Tests run on Chromium only. API tests need an API address in the environment files first. A full accessibility scan needs an extra package.
-- The workflow has not been run on a real story yet.
+- First real story: `PTR-30` on 2026-12-30, through all three steps.
 
 The Copilot agents in `.github/agents/` are a separate, older workflow.

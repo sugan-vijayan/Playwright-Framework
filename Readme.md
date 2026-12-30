@@ -173,7 +173,7 @@ Local credential values can be placed in the ignored `environmentConfig/.env.loc
 
 ## 4. Test list
 
-`npx playwright test --list` shows 24 tests in 7 files. The count changes when data files add records.
+`npx playwright test --list` shows 31 tests in 8 files. The count changes when data files add records.
 
 | Spec | Project | Data | Covers | Runs in CI |
 |---|---|---|---|---|
@@ -182,6 +182,7 @@ Local credential values can be placed in the ignored `environmentConfig/.env.loc
 | `03LoginpageCsv` | `chromium` | `login-credentials.csv` | One login per row, now `TC001` | No, sample |
 | `04LoginpageAuthStorage` | `chromium-authenticated` | Saved session | Dashboard opens and stays logged in after reload | No, sample |
 | `05AdminUserSearch.storageState` | `chromium-authenticated` | `admin-user-search.csv` | Admin user search, now `TC002` | No, sample |
+| `PTR-30-my-leave` | `chromium-authenticated` | Existing leave data, read only | 7 My Leave scenarios, `PTR-47` to `PTR-53` (story `PTR-30`) | Yes, on `qaGe2` |
 | `MultiUserLogin` | `chromium` | `multi-user-credentials.json` | SCE1: login for all 6 users | No, sample |
 | `MultiUserWorkflow` | `chromium` | `WORKFLOW_USERS` + JSON | SCE2: login for chosen users; skipped when none are chosen | No, sample |
 
@@ -231,7 +232,7 @@ npx playwright test --list
 - Lets manual runs choose `qaGe1`, `qaGe2`, `staging`, or `prod`; default is `qaGe2`. `prod` also needs `confirm_prod` set to `yes` and cannot be run from a pull request.
 - Uses the selected GitHub environment and sets `test_env`.
 - Runs `npm ci`, installs Playwright browsers, then runs `npm run env:<selected environment>`.
-- Each `env:*` script runs one fixed spec, so a new spec runs in CI only after its file is added to the script.
+- Each `env:*` script runs only the specs named in it (`01Loginpage`; `env:qaGe2` also runs `PTR-30-my-leave`), so a new spec runs in CI only after its file is added to the script.
 - Gives the test step only the credentials of the selected environment.
 - Runs the type check, lint and script unit tests in a separate `quality` job.
 - `test-gate` fails if the code checks, the tests, the report or the Xray upload fail.

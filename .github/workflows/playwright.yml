@@ -213,7 +213,7 @@ jobs:
         PROD_LOGIN_ADMIN_PASSWORD: ${{ env.test_env == 'prod' && secrets.PROD_LOGIN_ADMIN_PASSWORD || '' }}
         PROD_LOGIN_ESS_USER_1_USERNAME: ${{ env.test_env == 'prod' && secrets.PROD_LOGIN_DUMMY_USERNAME || '' }}
       run: |
-        # "npm run env:<name>" (one fixed spec per environment), plus the shard, the blob reporter,
+        # "npm run env:<name>" (the specs named in package.json), plus the shard, the blob reporter,
         # and an optional --grep tag filter (all = no filter).
         # The redact reporter must stay first: it masks passwords before the report is written.
         grep_arg=""

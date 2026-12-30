@@ -23,7 +23,7 @@ npm run test:xray-create
 
 To pick an environment for a direct `npx` run, set `test_env` (`qaGe1`, `qaGe2`, `staging`, `prod`): in PowerShell, `$env:test_env='qaGe1'`.
 
-`npm run env:<name>` is **not** the full suite: each runs only `01Loginpage.spec.ts`. The user keeps these fixed for now. CI calls these scripts, so a new spec does not run in CI just by being added. `npm run test:login` runs `01Loginpage` on the environment in `test_env`. `prod` is blocked by `load-environment.ts` unless `ALLOW_PROD=yes` is set in the shell; never set it yourself without the explicit yes described below.
+`npm run env:<name>` is **not** the full suite: each runs only the files named in it: `01Loginpage.spec.ts`, and for `env:qaGe2` also `PTR-30-my-leave.spec.ts`. The user keeps these fixed for now. CI calls these scripts, so a new spec does not run in CI just by being added. `npm run test:login` runs `01Loginpage` on the environment in `test_env`. `prod` is blocked by `load-environment.ts` unless `ALLOW_PROD=yes` is set in the shell; never set it yourself without the explicit yes described below.
 
 `npm run xray:publish -- <STORY_KEY>` and `npm run xray:create -- <STORY_KEY> --create` write to real Jira/Xray; `npm run xray:publish-dry-run -- <STORY_KEY>` and `npm run xray:create-dry-run -- <STORY_KEY>` do not. `publish` also needs a green `test-results/report.json`, reads each key back, renames the spec titles and comments on the story. The story key is passed per run, never hardcoded.
 

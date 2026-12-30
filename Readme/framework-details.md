@@ -24,7 +24,7 @@ A new engineer should understand the framework as five layers:
 ```text
 Developer or CI
   │
-  ├─ npm run env:<environment>          # one fixed spec per environment (CI path)
+  ├─ npm run env:<environment>          # the specs named in the script (CI path)
   ├─ npm run multiuser:<environment>    # interactive multi-user path
   └─ npx playwright test <spec>         # direct/local path; test_env defaults to qaGe2
         │
@@ -73,7 +73,7 @@ CI uploads artifacts, imports JUnit to Xray, and comments on Jira
 
 ### Root files
 
-- `package.json` — Defines npm scripts, dependencies, and the CommonJS package mode. The `env:*` scripts run `01Loginpage.spec.ts`; `test:login` runs the same file on the environment in `test_env`; `multiuser:*` scripts launch the interactive scenario runner.
+- `package.json` — Defines npm scripts, dependencies, and the CommonJS package mode. The `env:*` scripts run `01Loginpage.spec.ts`, and `env:qaGe2` also runs `PTR-30-my-leave.spec.ts`; `test:login` runs the same file on the environment in `test_env`; `multiuser:*` scripts launch the interactive scenario runner.
   - Why: it is the single entry point for installing dependencies, running environment-specific tests, and launching multi-user scenarios.
   - Used by: developers, npm/npx commands, and the GitHub Actions workflow.
 - `package-lock.json` — Locks dependency versions for reproducible `npm ci` installs.
@@ -155,12 +155,15 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 - `pages/adminPage.ts` — Admin user-search locators and methods for filtering by role/employee and verifying one matching result row.
   - Why: encapsulates OrangeHRM Admin table filters and result validation.
   - Used by: `PageObjectsManager`, then `05AdminUserSearch.storageState.spec.ts`.
+- `pages/leavePage.ts` — Leave menu, My Leave page, date search, and checks of the results header and rows.
+  - Why: waits for the leave service's answer, because the page can show "No Records Found" before it arrives.
+  - Used by: `PageObjectsManager`, then `PTR-30-my-leave.spec.ts`.
 - `pages/pageObjectsManager.ts` — Composition point that creates the Login, Home, and Admin page objects for the current Playwright `Page`.
   - Why: gives specs one manager object instead of manually constructing page objects.
   - Used by: the `pageObjects` fixture in `pages/customFixtures/fixtures.ts`.
 - `pages/customFixtures/fixtures.ts` — Extends Playwright `test` with `pageObjects`, `validCredentials`, and `negativeLoginCases` fixtures.
   - Why: injects page objects and reusable test data into specs through Playwright's fixture system.
-  - Used by: `01Loginpage`, `02LoginpageJsonData`, `03LoginpageCsv`, `04LoginpageAuthStorage`, and `05AdminUserSearch` specs.
+  - Used by: `01Loginpage`, `02LoginpageJsonData`, `03LoginpageCsv`, `04LoginpageAuthStorage`, `05AdminUserSearch`, and `PTR-30-my-leave` specs.
 
 ### Test specifications
 
@@ -179,6 +182,9 @@ The folder name is `Utlity-Helpers` in the repository. Keep the existing spellin
 - `tests/05AdminUserSearch.storageState.spec.ts` — Authenticated-project spec that reads `admin-user-search.csv` and verifies Admin user search.
   - Why: validates an authenticated Admin workflow without logging in for every test.
   - Used by: the `chromium-authenticated` Playwright project.
+- `tests/PTR-30-my-leave.spec.ts` — My Leave navigation and records, `PTR-47` to `PTR-53`.
+  - Why: covers story `PTR-30`.
+  - Used by: `env:qaGe2`, GitHub Actions, and Xray reporting.
 - `tests/MultiUserLogin.spec.ts` — Runs every record in `multi-user-credentials.json` as an individual login test for SCE1.
   - Why: validates expected accept/reject behavior for every configured user in one run.
   - Used by: SCE1 through `run-multiuser-scenario.js` or direct Playwright runs.
@@ -251,7 +257,7 @@ Step-by-step flow:
 
 1. npm runs the `env:qaGe2` script from `package.json`.
 2. `cross-env` sets `test_env=qaGe2` for the child process.
-3. `npx playwright test 01Loginpage.spec.ts` starts the Playwright CLI with a file filter.
+3. `npx playwright test 01Loginpage.spec.ts PTR-30-my-leave.spec.ts` starts the Playwright CLI with a file filter.
 4. Playwright loads `playwright.config.ts`.
 5. The config imports and calls `loadEnvironment()`.
 6. `loadEnvironment()`:
@@ -264,7 +270,7 @@ Step-by-step flow:
 8. Playwright runs `global-setup.ts` once before tests.
 9. Global setup resolves Admin credentials, checks the saved storage state, and either reuses it or performs a fresh Admin login and saves state.
 10. Playwright discovers matching specs under `tests/`.
-11. Specs `01` to `03` run in the `chromium` project; `04` and `05` run in `chromium-authenticated`.
+11. Specs `01` to `03` run in the `chromium` project; `04`, `05` and `PTR-30-my-leave` run in `chromium-authenticated`.
 12. Playwright creates an isolated browser context and page for each test.
 13. Each test navigates to `ENVs.LOGIN_URL`, receives fixtures, calls page-object methods, and performs assertions.
 14. Reporters write console output, `playwright-report/`, `test-results/report.json`, and `test-results/junit-results.xml`.
@@ -321,8 +327,9 @@ npm run env:qaGe2
   -> loadEnvironment() validates URLs
   -> config selects chromium-authenticated storage-state path
   -> globalSetup validates or creates Admin storage state
-  -> Playwright filters tests to 01Loginpage.spec.ts
+  -> Playwright filters tests to 01Loginpage.spec.ts and PTR-30-my-leave.spec.ts
   -> chromium project runs 12 PTR login scenarios
+  -> chromium-authenticated project runs 7 My Leave scenarios
   -> each test gets a fresh page/context, navigates to LOGIN_URL, uses fixtures and page objects
   -> assertions validate login, validation, masking, and forgot-password behavior
   -> reporters write HTML/JSON/JUnit output
@@ -395,7 +402,7 @@ Current fixtures:
 
 - Fixture: `pageObjects`
   - Purpose: Creates a `PageObjectsManager` for the current test page.
-  - Used by: `01Loginpage`, `02LoginpageJsonData`, `03LoginpageCsv`, `04LoginpageAuthStorage`, and `05AdminUserSearch` specs.
+  - Used by: `01Loginpage`, `02LoginpageJsonData`, `03LoginpageCsv`, `04LoginpageAuthStorage`, `05AdminUserSearch`, and `PTR-30-my-leave` specs.
 - Fixture: `validCredentials`
   - Purpose: Resolves the Admin username/password from environment variables at runtime.
   - Used by: `01Loginpage.spec.ts`.
