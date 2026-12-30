@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import * as path from "node:path";
 import { chromium, expect } from "@playwright/test";
+import { LoginPage } from "../pages/loginPage";
 import { getLoginUser } from "./auth-helpers";
 import { getAuthStorageStatePath } from "./auth-storage-state";
 import ENVs from "./env";
@@ -53,6 +54,9 @@ async function prepareEnvironment(selectedEnvironment: string): Promise<void> {
           await expect(savedPage.getByRole("heading", { name: "Dashboard" })).toBeVisible({ timeout: 30_000 });
           return;
         }
+      } catch {
+        // Slow or broken dashboard: do not stop the run here, continue to the fresh login below.
+        console.warn("[Playwright startup] Saved session check failed. Logging in again.");
       } finally {
         // Close the temporary validation context, including when returning early.
         await savedContext.close();
@@ -66,9 +70,7 @@ async function prepareEnvironment(selectedEnvironment: string): Promise<void> {
         waitUntil: "domcontentloaded",
         timeout: NAVIGATION_TIMEOUT_MS,
       });
-      await page.getByRole("textbox", { name: "Username" }).fill(admin.username);
-      await page.getByRole("textbox", { name: "Password" }).fill(admin.password);
-      await page.getByRole("button", { name: "Login" }).click();
+      await new LoginPage(page).loginApplication(admin.username, admin.password);
 
       await expect(page).toHaveURL(/dashboard\/index/, { timeout: 30_000 });
       await expect(page.getByRole("heading", { name: "Dashboard" }))
@@ -120,8 +122,9 @@ async function prepareEnvironment(selectedEnvironment: string): Promise<void> {
  *     - Not redirected to login + "Dashboard" heading visible → session
  *       still good → return early.
  *     - Redirected to /auth/login → close context, continue to re-login.
- *  5. Fresh login: new context → LOGIN_URL → fill Username/Password →
- *     click Login → assert URL /dashboard\/index/ + Dashboard heading →
+ *     - Dashboard too slow or not shown → catch prints a warning, continue to re-login.
+ *  5. Fresh login: new context → LOGIN_URL → LoginPage.loginApplication() →
+ *     assert URL /dashboard\/index/ + Dashboard heading →
  *     context.storageState({ path }) writes the session JSON.
  *  6. Errors are wrapped with a clear "[Playwright startup]" message and
  *     rethrown so the run stops.

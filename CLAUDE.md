@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-TypeScript + Playwright Test E2E framework for the OrangeHRM demo app. `Readme.md` is the full walkthrough and `CI-CD-PIPELINE.md` covers CI environment selection; where they disagree with `.github/workflows/playwright.yml`, the workflow wins.
+TypeScript + Playwright Test E2E framework for the OrangeHRM demo app. `Readme.md` covers setup, commands and troubleshooting, `Readme/framework-details.md` explains each file, and `CI-CD-PIPELINE.md` covers CI environment selection; where they disagree with `.github/workflows/playwright.yml`, the workflow wins.
 
 ## Commands
 

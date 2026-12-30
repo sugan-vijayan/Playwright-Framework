@@ -1,15 +1,17 @@
 import { BasePage } from "./00-basePage";
 
 export class AdminPage extends BasePage {
-  private readonly usernameFilter = this.Page.locator(
-    "//*[text()='System Users']//ancestor::*[@class='oxd-table-filter']//child::*[text()='Username']",
+  private readonly usernameFilter = this.Page.locator(".oxd-table-filter").getByText(
+    "Username",
+    { exact: true },
   );
   private readonly filterToggleButton = this.Page.locator(
     ".oxd-table-filter-header button",
   );
-  private readonly userRoleDropdown = this.Page.locator(
-    "//label[text()='User Role']//ancestor::div[@class='oxd-grid-item oxd-grid-item--gutters']//child::div[@class='oxd-select-text-input']",
-  );
+  // OrangeHRM does not link the label to its dropdown, so getByLabel cannot find it.
+  private readonly userRoleDropdown = this.Page.locator(".oxd-input-group")
+    .filter({ has: this.Page.getByText("User Role", { exact: true }) })
+    .locator(".oxd-select-text-input");
   private readonly employeeNameInput = this.Page.getByRole("textbox", {
     name: "Type for hints...",
   });

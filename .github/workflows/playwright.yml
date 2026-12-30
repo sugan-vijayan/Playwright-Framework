@@ -278,7 +278,8 @@ jobs:
       env:
         XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
         XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
-        XRAY_PROJECT_KEY: PTR
+        # Jira project key. To use another project, add the variable XRAY_PROJECT_KEY in the repo settings.
+        XRAY_PROJECT_KEY: ${{ vars.XRAY_PROJECT_KEY || 'PTR' }}
         XRAY_TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
         XRAY_STORY_KEY: ${{ inputs.story_key }}
       run: node CI-PipelineScripts/3-Upload_xray.js
