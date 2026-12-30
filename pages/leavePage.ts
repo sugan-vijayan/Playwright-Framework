@@ -17,8 +17,9 @@ export class LeavePage extends BasePage {
   private readonly searchButton    = this.Page.getByRole("button", { name: "Search", exact: true });
 
   private readonly loadingSpinner  = this.Page.locator(".oxd-loading-spinner");
+  // The page writes the plural with a space in front: " (5) Records Found".
   // Only the span: a pop-up message can show the same "No Records Found" text for a moment.
-  private readonly resultsHeader   = this.Page.locator("span").filter({ hasText: /^(\(\d+\) Records? Found|No Records Found)$/ });
+  private readonly resultsHeader   = this.Page.locator("span").filter({ hasText: /^\s*(\(\d+\) Records? Found|No Records Found)\s*$/ });
   // Data rows only: the title row has column headers, not cells.
   private readonly leaveRows       = this.Page.getByRole("row").filter({ has: this.Page.getByRole("cell") });
 
@@ -91,7 +92,7 @@ export class LeavePage extends BasePage {
       await expect(this.resultsHeader).toHaveText("No Records Found");
     } else {
       const singularOrPlural = recordCount === 1 ? "Records?" : "Records";
-      await expect(this.resultsHeader).toHaveText(new RegExp(`^\\(${recordCount}\\) ${singularOrPlural} Found$`));
+      await expect(this.resultsHeader).toHaveText(new RegExp(`^\\s*\\(${recordCount}\\) ${singularOrPlural} Found\\s*$`));
     }
     await this.expectResultsLoaded();
 
@@ -100,7 +101,7 @@ export class LeavePage extends BasePage {
     } else {
       await this.expectVisible(this.leaveRows.first());
     }
-    return this.getInnerText(this.resultsHeader);
+    return (await this.getInnerText(this.resultsHeader)).trim();
   }
 
   async expectDateRange(fromDate: string, toDate: string) {
