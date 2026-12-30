@@ -18,6 +18,7 @@ TypeScript + Playwright Test framework for end-to-end tests of the OrangeHRM dem
 | Running tests on GitHub | [CI-CD-PIPELINE.md](CI-CD-PIPELINE.md) |
 | From a Jira story to tests with Claude | [claude-workflow.md](claude-workflow.md) |
 | Running in Docker | [Readme/notes-docker-qaops.md](Readme/notes-docker-qaops.md) |
+| Security testing basics (OWASP) | [Readme/notes-security-owasp.md](Readme/notes-security-owasp.md) |
 
 **On this page:** [At a glance](#at-a-glance) · [Folders](#1-folders) · [Commands](#2-commands) · [Environments and credentials](#3-environments-and-credentials) · [Test list](#4-test-list) · [Reports and CI](#5-reports-and-ci) · [Extend](#6-how-to-extend-the-framework) · [Troubleshooting](#7-troubleshooting) · [Limitations](#8-known-limitations)
 
