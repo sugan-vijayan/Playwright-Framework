@@ -17,20 +17,40 @@ spec:
       default: ""
 ---
 
-# When a pipeline may start: only by hand for now (Build > Pipelines > New pipeline),
-# to save the free monthly minutes.
+# Two ways to start:
+# 1. New pipeline (Build > Pipelines): choose the environment and tag; it runs at once.
+# 2. After a push: the pipeline waits for a click on the play button of the "start" job
+#    and uses the defaults above (qaGe2, @smoke).
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "push"
 
 stages:
+  - start
   - check
   - test
   - report
 
+# The play button before all jobs. It exists only after a push; New pipeline does not need it.
+start:
+  stage: start
+  image: node:24
+  variables:
+    GIT_STRATEGY: none      # this job does not need the code
+  script:
+    - echo "Started by a click"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+      when: manual
+      allow_failure: false  # all other jobs wait for the click
+
 # Same work as the "Code checks" job in GitHub. No Playwright tests, no passwords.
 code-checks:
   stage: check
+  needs:
+    - job: start
+      optional: true        # New pipeline has no start job
   image: node:24            # same Node version as .nvmrc
   timeout: 10 minutes
   script:
@@ -45,7 +65,10 @@ code-checks:
 playwright-tests:
   stage: test
   image: mcr.microsoft.com/playwright:v1.66.0-noble  # same version as in package.json
-  needs: []                 # like GitHub: failed code checks do not stop the tests
+  # Waits only for start, not for code-checks: as in GitHub, failed code checks do not stop the tests.
+  needs:
+    - job: start
+      optional: true        # New pipeline has no start job
   parallel: 4
   timeout: 30 minutes
   environment:

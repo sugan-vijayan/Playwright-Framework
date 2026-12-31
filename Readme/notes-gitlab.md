@@ -16,7 +16,7 @@ These notes grow as we finish each step.
 | 4 | Push the code | Done |
 | 5 | First small `.gitlab-ci.yml` (code checks only) | Done: green on my PC runner |
 | 6 | Tests, environments and passwords | Done for `qaGe2` |
-| 7 | Report, Xray, Jira comment and email | **Now** (report and email done) |
+| 7 | Report, Xray, Jira comment and email | Done |
 | 8 | Rules: merge request, nightly, prod block | Not started |
 | 9 | Interview questions | Added at each step |
 
@@ -559,7 +559,7 @@ The report is now in the **merge-report** job, not in the test jobs. Its artifac
 | Part | What we do | Status |
 |---|---|---|
 | 7A | Send the report by email | Done |
-| 7B | Upload to Xray and comment in Jira, with a play button | **Now** |
+| 7B | Upload to Xray and comment in Jira, with a play button | Done |
 
 ### 7A: Email
 
@@ -600,6 +600,11 @@ The job `upload-to-xray` has `when: manual`. It waits for a click on ▶, becaus
 - A click uploads the results to Xray and adds a comment in Jira.
 - The button is ready even when a test failed, so failed results can go to Xray too.
 - `story_key` is an optional choice at the start. It checks that the results belong to that story.
+- A grey gear means it is waiting. A green check means it already ran. The ▶ stays, and another click adds another comment.
+
+**Result (2026-12-31):** all 8 jobs passed, and PTR-5 got a comment with `Pipeline: GitLab CI/CD` and 9 passed tests.
+
+**To Do / Done next to a test key in the comment** is the status of the Jira issue, not the test result. The result is at the end of the line (PASSED).
 
 **Add these in Settings → CI/CD → Variables** (**untick** Protect variable):
 
@@ -608,6 +613,25 @@ The job `upload-to-xray` has `when: manual`. It waits for a click on ▶, becaus
 | `XRAY_CLIENT_ID`, `XRAY_CLIENT_SECRET` | Masked |
 | `JIRA_BASE_URL` | Visible |
 | `JIRA_USER_EMAIL`, `JIRA_API_TOKEN` | Masked |
+
+### The start button before all jobs
+
+There are now two ways to start:
+
+| | New pipeline | ▶ on the `start` job |
+|---|---|---|
+| When | Any time | After a push, a pipeline is created and waits |
+| Choose environment and tag | Yes | No, always `qaGe2` and `@smoke` |
+| What happens | All jobs start at once | Click ▶, then `check → test → report` run |
+
+| Part | Meaning |
+|---|---|
+| `rules: if ... == "push"` | The `start` job exists only after a push |
+| `when: manual` | It waits for a click |
+| `allow_failure: false` | The other jobs must wait for it. Without this line, GitLab does not wait for a manual job |
+| `needs: start` with `optional: true` | Wait for `start` if it exists. New pipeline has no `start` job |
+
+A waiting pipeline shows **Blocked**. This is normal: it waits for the click and uses no power of the PC.
 
 ---
 
