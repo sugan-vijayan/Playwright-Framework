@@ -614,24 +614,7 @@ The job `upload-to-xray` has `when: manual`. It waits for a click on ▶, becaus
 | `JIRA_BASE_URL` | Visible |
 | `JIRA_USER_EMAIL`, `JIRA_API_TOKEN` | Masked |
 
-### The start button before all jobs
-
-There are now two ways to start:
-
-| | New pipeline | ▶ on the `start` job |
-|---|---|---|
-| When | Any time | After a push, a pipeline is created and waits |
-| Choose environment and tag | Yes | No, always `qaGe2` and `@smoke` |
-| What happens | All jobs start at once | Click ▶, then `check → test → report` run |
-
-| Part | Meaning |
-|---|---|
-| `rules: if ... == "push"` | The `start` job exists only after a push |
-| `when: manual` | It waits for a click |
-| `allow_failure: false` | The other jobs must wait for it. Without this line, GitLab does not wait for a manual job |
-| `needs: start` with `optional: true` | Wait for `start` if it exists. New pipeline has no `start` job |
-
-A waiting pipeline shows **Blocked**. This is normal: it waits for the click and uses no power of the PC.
+**Tried and removed (2026-12-31):** a `start` job with ▶ before all jobs. It needed one more click and could not choose the environment, so we use only **New pipeline**.
 
 ---
 
@@ -704,6 +687,9 @@ With `when: always`. We use it for the report and the email.
 
 **14. What does `allow_failure: true` do?**
 If that job fails, the pipeline is still successful, with a warning. It is for jobs that are helpful but not critical, like the email.
+
+**15. What does a Blocked pipeline mean?**
+It has a manual job with `allow_failure: false`, so it waits for a person to click. Teams use this before a prod deployment.
 
 ---
 
