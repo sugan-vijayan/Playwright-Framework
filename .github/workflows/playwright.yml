@@ -365,7 +365,7 @@ jobs:
         secure: true
         username: ${{ secrets.MAIL_USERNAME }}
         password: ${{ secrets.MAIL_PASSWORD }}
-        subject: "[${{ steps.email-report.outputs.overall }}] Playwright ${{ env.test_tag }} results - ${{ env.test_env }} - run #${{ github.run_number }}"
+        subject: "[${{ steps.email-report.outputs.overall }}] GitHub: Playwright ${{ env.test_tag }} results - ${{ env.test_env }} - run #${{ github.run_number }}"
         to: ${{ secrets.REPORT_TO_EMAIL }}
         from: Playwright CI <${{ secrets.MAIL_USERNAME }}>
         html_body: file://test-results/email.html

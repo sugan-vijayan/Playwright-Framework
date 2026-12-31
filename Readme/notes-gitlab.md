@@ -187,20 +187,20 @@ git ls-remote --heads gitlab
 
 **Result (2026-12-31):** all 6 branches are the same on GitHub and GitLab, and `main` is the default branch on GitLab.
 
-### Keeping both sides the same later
+### Rule: push to each place separately
 
-GitLab does **not** update by itself. After new work, push to both:
+GitHub and GitLab are two separate places. A company uses only one of them, so we work with each one on its own:
+
+- Change the code in VS Code and commit **once**.
+- Push to GitHub, or to GitLab, or to both, one by one.
+- A merge on GitHub changes only GitHub's `main`. For GitLab's `main`, open and merge a merge request on GitLab.
 
 ```powershell
 git push origin <branch-name>
-git push gitlab <branch-name>
 ```
 
-After a PR is merged into `main` on GitHub, get it and copy it:
-
 ```powershell
-git fetch origin
-git push gitlab origin/main:refs/heads/main
+git push gitlab <branch-name>
 ```
 
 ### Sign-in
@@ -209,15 +209,37 @@ GitLab shows a yellow message about setting a password or a token when the accou
 
 Never write a password or token in a command, a file or the chat.
 
-### Pushing from VS Code: where does my code go?
+### VS Code: where is my code linked, and how do I change it?
 
-| What you do in VS Code | Goes to |
-|---|---|
-| **Sync Changes** or **Push** button | GitHub (`origin`) |
-| `Ctrl + Shift + P` → **Git: Push to...** → choose `origin` | GitHub |
-| `Ctrl + Shift + P` → **Git: Push to...** → choose `gitlab` | GitLab |
+**1. See all places this folder knows:**
 
-The push message in the terminal also shows the address: `To https://github.com/...` or `To https://gitlab.com/...`.
+```powershell
+git remote -v
+```
+
+`origin` = GitHub, `gitlab` = GitLab.
+
+**2. See the default place of the current branch:**
+
+```powershell
+git branch -vv
+```
+
+The line with `*` is the current branch. `[origin/...]` means the **Sync** and **Push** buttons go to GitHub. `[gitlab/...]` means they go to GitLab.
+
+**3. Push to the other place, without changing the default:**
+
+- Source Control view → **...** → **Pull, Push** → **Push to...** → choose `origin` or `gitlab`
+- or `Ctrl + Shift + P` → **Git: Push to...**
+- or the command `git push gitlab <branch-name>`
+
+**4. Change the default place of a branch** (only if you want the buttons to use GitLab):
+
+```powershell
+git push -u gitlab <branch-name>
+```
+
+Back to GitHub: `git push -u origin <branch-name>`.
 
 You push to a **place** (GitHub or GitLab), not to a pipeline. Each place then runs only its own pipeline file:
 
@@ -450,7 +472,7 @@ playwright-tests:
 
 | Line | Meaning |
 |---|---|
-| `needs: []` | Do not wait for `code-checks` |
+| `needs: []` | Do not wait for `code-checks`. Later it became `needs: ["resolve-env"]` (Step 8B) |
 | `-- --grep=@smoke` | Run only the tests with the tag `@smoke` |
 | `artifacts` | Files to keep after the box is deleted |
 | `when: always` | Keep them even when a test fails |
@@ -559,7 +581,7 @@ The report is now in the **merge-report** job, not in the test jobs. Its artifac
 | Part | What we do | Status |
 |---|---|---|
 | 7A | Send the report by email | Done |
-| 7B | Upload to Xray and comment in Jira, with a play button | Done |
+| 7B | Upload to Xray and comment in Jira | Done |
 
 ### 7A: Email
 
@@ -586,23 +608,18 @@ The job `send-email` runs last. It uses the same script as GitHub (`1-Report_mai
 
 **Which pipeline sent it?** The email and the Jira comment now show `Pipeline: GitHub Actions` or `Pipeline: GitLab CI/CD`. The scripts check `GITLAB_CI`, which GitLab sets in every job.
 
-### 7B: Xray and Jira, with a play button
+### 7B: Xray and Jira
 
-The job `upload-to-xray` has `when: manual`. It waits for a click on ▶, because it writes to the real Jira (PTR-5).
+The job `upload-to-xray` runs by itself in **every** run, like GitHub. It uploads the results to Xray and adds a comment in Jira (PTR-5).
 
-| Job | `when` | How it starts |
-|---|---|---|
-| `merge-report`, `send-email` | `always` | By itself, even when a test failed |
-| `upload-to-xray` | `manual` | Only after a click on ▶ |
-
-- Look at the report or email first, then click ▶.
-- Without a click, nothing goes to Jira and the pipeline is still green.
-- A click uploads the results to Xray and adds a comment in Jira.
-- The button is ready even when a test failed, so failed results can go to Xray too.
+- `when: always`: it uploads even when a test failed, so Xray shows the failure too.
+- `allow_failure: true`: an Xray or Jira problem shows a **warning**, not a red pipeline, like the email job. So check for the orange mark.
+- In GitHub, an Xray problem fails `test-gate`. Here it is only a warning.
 - `story_key` is an optional choice at the start. It checks that the results belong to that story.
-- A grey gear means it is waiting. A green check means it already ran. The ▶ stays, and another click adds another comment.
 
-**Result (2026-12-31):** all 8 jobs passed, and PTR-5 got a comment with `Pipeline: GitLab CI/CD` and 9 passed tests.
+**Tried and removed (2026-12-31):** `when: manual`, which shows a ▶ button and waits for a click. A pipeline is **Passed** even when nobody clicks an optional manual job, so it was easy to forget the upload.
+
+**First result (2026-12-31):** PTR-5 got a comment with `Pipeline: GitLab CI/CD` and 9 passed tests.
 
 **To Do / Done next to a test key in the comment** is the status of the Jira issue, not the test result. The result is at the end of the line (PASSED).
 
@@ -622,8 +639,8 @@ The job `upload-to-xray` has `when: manual`. It waits for a click on ▶, becaus
 
 | Part | What we do | Status |
 |---|---|---|
-| 8A | Nightly run at 9:00 PM IST | **Now** |
-| 8B | Merge request: smoke tests, merge only when green | Not started |
+| 8A | Nightly run at 9:00 PM IST | Done: the first GitLab run started by itself and passed |
+| 8B | Merge request: smoke tests, merge only when green | **Now** |
 | 8C | Prod only with a clear confirmation | Not started |
 | 8D | Try again when the login setup fails | Not started |
 
@@ -651,6 +668,35 @@ The file only allows scheduled runs, with `$CI_PIPELINE_SOURCE == "schedule"`.
 While my PC is the runner, the PC and Docker must be on at 9:00 PM. If not, the jobs wait as **Pending**.
 
 **How to read `0 21 * * *`:** minute 0, hour 21, every day, every month, every weekday.
+
+### 8B: Merge request with labels
+
+A **merge request (MR)** is the same as a pull request in GitHub. The labels work the same way too:
+
+| Label | How many | Values |
+|---|---|---|
+| `env:*` | Exactly **one** | `env:qaGe1`, `env:qaGe2`, `env:staging` |
+| `tag:*` | Optional | `tag:all`, `tag:@smoke`, `tag:@regression`, `tag:@sanity`. Without one: `@smoke` |
+
+With no `env:*` label, two of them, or an unknown label, the job `resolve-env` fails with a clear message. No test runs and no email is sent. `env:prod` is not allowed.
+
+**1. Create the labels (one time only):** **Manage → Labels → New label**. The names must be exactly as in the table.
+
+**2. Block the merge when tests fail:** **Settings → Merge requests → Merge checks → Pipelines must succeed**, then **Save changes**. In GitHub, `test-gate` and branch protection do this.
+
+**3. Open the MR:** **Code → Merge requests → New merge request**. Source: the working branch. Target: `main`. Choose the label **before** you click Create.
+
+**Untick "Delete source branch when merge request is accepted".** We still use the working branch, and the nightly schedule runs from it.
+
+**Different from GitHub:** in GitLab, adding a label later does **not** start a new pipeline. Open the MR → **Pipelines** tab → **Run pipeline**.
+
+| Part in the file | Meaning |
+|---|---|
+| `merge_request_event` | The pipeline was started by a merge request |
+| `$CI_MERGE_REQUEST_LABELS` | All labels of the MR, with commas between them |
+| `resolve-env` | Checks the labels and gives the tag to the other jobs. GitHub has a job with the same name |
+| `artifacts: reports: dotenv` | How one job gives a value to the next jobs |
+| `interruptible: true` | A new push to the MR stops the older run |
 
 ---
 
@@ -726,6 +772,9 @@ If that job fails, the pipeline is still successful, with a warning. It is for j
 
 **15. What does a Blocked pipeline mean?**
 It has a manual job with `allow_failure: false`, so it waits for a person to click. Teams use this before a prod deployment.
+
+**16. How do you stop a merge when tests fail?**
+In GitLab, turn on **Pipelines must succeed** in the merge request settings. In GitHub, use branch protection with a required check.
 
 ---
 
