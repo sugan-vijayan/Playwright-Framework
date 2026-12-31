@@ -14,8 +14,8 @@ These notes grow as we finish each step.
 | 2 | Create the GitLab account | Done |
 | 3 | Create the project | Done |
 | 4 | Push the code | Done |
-| 5 | First small `.gitlab-ci.yml` (code checks only) | **Now** |
-| 6 | Tests, environments and passwords | Not started |
+| 5 | First small `.gitlab-ci.yml` (code checks only) | Done: green on my PC runner |
+| 6 | Tests, environments and passwords | **Now** |
 | 7 | Report, Xray, Jira comment and email | Not started |
 | 8 | Rules: merge request, nightly, prod block | Not started |
 | 9 | Interview questions | Added at each step |
@@ -303,6 +303,193 @@ The new computer does not have our code either. **Checkout** means "bring the co
 
 ---
 
+## Use my PC as the runner
+
+We use this until GitLab verifies the account. The runner works inside Docker, so nothing is installed in Windows itself.
+
+**Safety:** only for a **private** project. Never write the runner token (`glrt-...`) in a file, a chat or a screenshot.
+
+### 1. Create the runner on GitLab
+
+Project → **Settings → CI/CD → Runners → New project runner** (or **Create project runner**).
+
+| Option | Value |
+|---|---|
+| Tags | Empty |
+| Run untagged jobs | Ticked (our jobs have no tag) |
+| Runner description | `my-pc` |
+| Protected | **Not** ticked, or it ignores our working branch |
+| Lock to current projects | Ticked |
+
+Click **Create runner** and keep the page open, because the token shows for a short time only.
+
+### 2. Connect the PC (one time only)
+
+Open Docker Desktop, then run this in the terminal:
+
+```powershell
+docker run --rm -it -v gitlab-runner-config:/etc/gitlab-runner gitlab/gitlab-runner:latest register --url https://gitlab.com --executor docker --docker-image node:24 --name my-pc
+```
+
+Paste the token when it asks for it. Press **Enter** for every other question.
+
+| Part | Meaning |
+|---|---|
+| `docker run` | Start a box |
+| `--rm` | Delete this box when the command ends |
+| `-it` | Let me type the answers |
+| `-v gitlab-runner-config:/etc/gitlab-runner` | Save the settings and token in a Docker volume, so they stay |
+| `gitlab/gitlab-runner:latest` | The image with the runner program |
+| `register` | Connect this PC to GitLab |
+| `--url` | Which GitLab |
+| `--executor docker` | Run every job in its own Docker box |
+| `--docker-image node:24` | The box to use when a job has no `image` line |
+| `--name my-pc` | The name of the runner |
+
+### 3. Start the runner
+
+```powershell
+docker run -d --name gitlab-runner --restart unless-stopped -v /var/run/docker.sock:/var/run/docker.sock -v gitlab-runner-config:/etc/gitlab-runner gitlab/gitlab-runner:latest
+```
+
+`-d` keeps it working in the background. `docker.sock` lets the runner create a box for each job.
+
+### 4. Check it
+
+- In **Settings → CI/CD → Runners**, `my-pc` must be green (online).
+- In the **Instance** tab, turn **off** "Turn on instance runners for this project". Then every job goes to `my-pc`, not to GitLab's blocked machines.
+
+### Daily use
+
+| I want to | Command |
+|---|---|
+| Stop the runner | `docker stop gitlab-runner` |
+| Start it again | `docker start gitlab-runner` |
+| See its log | `docker logs gitlab-runner` |
+
+It works only when the PC and Docker Desktop are on.
+
+**Do I need Docker all the time?** Only while a pipeline runs. The Docker Desktop window can be closed, but the engine must be running. If it is off, the job stays **Pending** and waits. The runner starts by itself when Docker starts.
+
+**Result (2026-12-31):** the first pipeline passed on `my-pc`. GitLab did not ask for verification, because the job did not use its machines.
+
+### Uninstall: when GitLab has verified the account
+
+1. On GitLab, open **Settings → CI/CD → Runners** and turn the instance runners **on** again.
+2. On the PC, stop and delete the runner box:
+
+```powershell
+docker rm -f gitlab-runner
+```
+
+3. Start a pipeline on GitLab. It must now run on GitLab's machine. If it does not, start again from "Start the runner" above.
+4. On GitLab, remove the `my-pc` runner. Its token then stops working.
+5. On the PC, delete the saved settings and token:
+
+```powershell
+docker volume rm gitlab-runner-config
+```
+
+6. Delete the runner image to free disk space:
+
+```powershell
+docker rmi gitlab/gitlab-runner:latest
+```
+
+`.gitlab-ci.yml` does **not** change. Docker Desktop stays, because the project also uses it for local test runs.
+
+To only take a break, do not uninstall. Use `docker stop gitlab-runner`.
+
+---
+
+## Step 6: Tests, environments and passwords
+
+| Part | What we do | Status |
+|---|---|---|
+| 6A | Add the login values in GitLab | Done |
+| 6B | One test job for `qaGe2`, smoke tests only | **Now** |
+| 6C | Choose the environment and the tag | Not started |
+| 6D | Split the tests into 4 jobs | Not started |
+
+### 6A: Login values
+
+GitHub calls them **Secrets**. GitLab calls them **CI/CD Variables**. They never go in the yml file.
+
+**Settings → CI/CD → Variables → Add variable** (under **Project variables**):
+
+| Key | Visibility |
+|---|---|
+| `QA_GE2_LOGIN_ADMIN_USERNAME` | Visible |
+| `QA_GE2_LOGIN_ADMIN_PASSWORD` | Masked |
+
+- **Untick Protect variable**, or our working branch cannot read it.
+- **Masked** hides the value in the job log. The owner can still see and copy it on this page.
+- `QA_GE2_LOGIN_ESS_USER_1_USERNAME` is needed only for the MultiUser tests, which this pipeline does not run.
+- **GitLab Secrets Manager** is a different, newer feature. We do not need it.
+- Keep **Minimum role to use pipeline variables** on **No one allowed**. It does not block these values.
+
+### 6B: First test job
+
+```yaml
+# Playwright tests on qaGe2. Only @smoke for now, to keep the first run short.
+# The login values come from Settings > CI/CD > Variables, never from this file.
+playwright-tests:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.66.0-noble  # same version as in package.json
+  needs: []                 # like GitHub: failed code checks do not stop the tests
+  timeout: 30 minutes
+  script:
+    - npm ci
+    - npm run env:qaGe2 -- --grep=@smoke
+  artifacts:
+    when: always            # keep the report even when a test fails
+    paths:
+      - playwright-report/
+    expire_in: 7 days
+```
+
+| Line | Meaning |
+|---|---|
+| `needs: []` | Do not wait for `code-checks` |
+| `-- --grep=@smoke` | Run only the tests with the tag `@smoke` |
+| `artifacts` | Files to keep after the box is deleted |
+| `when: always` | Keep them even when a test fails |
+| `expire_in` | Delete them after this time |
+
+**Where is the password?** GitLab gives the variables to every job by itself. In GitHub we must write each secret in the yml.
+
+**Order:** my PC runs one job at a time by default. On GitLab's machines both jobs can run together.
+
+**Node version:** the Playwright image has Node 26. `code-checks` uses Node 24, as in `.nvmrc`.
+
+---
+
+## Problems we saw and their reasons
+
+| What we saw | Reason | What to do |
+|---|---|---|
+| First pipeline **Failed**, `0 jobs`, "Verify your identity to run this pipeline" | GitLab wants to know a real person is using its free machines. This is separate from the check at sign-up. No job started, so our checks did not run | Click **Verify identity**, finish it yourself, then start a **new** pipeline |
+| `yaml invalid` label on the same pipeline | It came from the same block. The Pipeline editor says "Pipeline syntax is correct" | Nothing to fix in the file |
+| **Unverified** next to a commit | It is about the commit's **signature**, not the code. GitHub signed the merge commit with its own key, and GitLab cannot confirm that key | Nothing. It does not stop pipelines |
+
+### How to check the pipeline file on GitLab
+
+1. Open the project, then **Code → Repository**.
+2. Choose the branch in the branch box.
+3. Click `.gitlab-ci.yml`, then **Edit → Edit in pipeline editor**.
+4. Read the line near the top: **Pipeline syntax is correct**.
+
+**Build → Pipeline editor** opens the `main` branch first. If `main` has no pipeline file, it shows only a start page.
+
+A correct syntax means the file is written properly. It does not mean the checks pass; only a real run shows that.
+
+### If GitLab asks for a credit card and you have none
+
+- Ask GitLab support to check the account by hand. We did this on 2026-12-31 and are waiting for the answer.
+- Or use your own PC as the runner. It does not use the free minutes, but it works only when the PC and Docker are on. Do this only for a **private** project.
+
+---
+
 ## Interview questions
 
 **1. What is the difference between a stage and a job?**
@@ -325,6 +512,15 @@ A ready-made Docker box with the needed tools. The job runs inside it, so we do 
 
 **7. Why is there no checkout step in GitLab?**
 The GitLab runner gets the code by itself before the job starts. In GitHub Actions we must add `actions/checkout`.
+
+**8. Where do you keep passwords in GitLab?**
+In CI/CD Variables, masked so that the log does not show them, and protected when only protected branches should use them.
+
+**9. What are artifacts?**
+Files that a job saves, for example the test report. Without them, everything is deleted when the job ends.
+
+**10. Shared runner or your own runner?**
+GitLab manages shared runners. A company uses its own to reach internal sites, control the tools and avoid the minutes limit.
 
 ---
 

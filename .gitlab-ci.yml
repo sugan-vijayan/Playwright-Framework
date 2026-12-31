@@ -9,6 +9,7 @@ workflow:
 
 stages:
   - check
+  - test
 
 # Same work as the "Code checks" job in GitHub. No Playwright tests, no passwords.
 code-checks:
@@ -20,3 +21,19 @@ code-checks:
     - npm run typecheck     # wrong names, types or imports
     - npm run lint          # risky code, for example a missing await
     - npm run test:scripts  # our own Jira and Xray scripts, with sample data
+
+# Playwright tests on qaGe2. Only @smoke for now, to keep the first run short.
+# The login values come from Settings > CI/CD > Variables, never from this file.
+playwright-tests:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.66.0-noble  # same version as in package.json
+  needs: []                 # like GitHub: failed code checks do not stop the tests
+  timeout: 30 minutes
+  script:
+    - npm ci
+    - npm run env:qaGe2 -- --grep=@smoke
+  artifacts:
+    when: always            # keep the report even when a test fails
+    paths:
+      - playwright-report/
+    expire_in: 7 days
