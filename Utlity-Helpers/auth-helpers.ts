@@ -3,6 +3,7 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
+import { LoginPage } from "../pages/loginPage";
 import users from "../TestData/multi-user-credentials.json";
 import { getAuthStorageStatePath } from "./auth-storage-state";
 import ENVs from "./env";
@@ -94,9 +95,7 @@ export async function loginAs(
   await page.goto(ENVs.LOGIN_URL, {
     waitUntil: "domcontentloaded",
   });
-  await page.getByRole("textbox", { name: "Username" }).fill(user.username);
-  await page.getByRole("textbox", { name: "Password" }).fill(user.password);
-  await page.getByRole("button", { name: "Login" }).click();
+  await new LoginPage(page).loginApplication(user.username, user.password);
 
   return user;
 }
@@ -160,8 +159,8 @@ export async function ensureAuthenticated(page: Page,testInfo?: TestInfo): Promi
  *    maps env → env-var prefix (PROD_, QA_GE1_, QA_GE2_, STAGING_) and reads
  *    the real values from process.env (loaded by load-environment.ts,
  *    secrets via .env.local). Same JSON works for every environment.
- *  - test_env must be set for the prefix lookup; loadEnvironment() does NOT
- *    set it — npm scripts / runner / shell must.
+ *  - Credential prefixes use the environment selected by loadEnvironment(),
+ *    which defaults to qaGe2 when no test_env is provided.
  *  - loginAs() is used by credential-matrix specs (MultiUserLogin,
  *    MultiUserWorkflow) which intentionally bypass storageState to test
  *    real logins per user.
@@ -179,8 +178,8 @@ export async function ensureAuthenticated(page: Page,testInfo?: TestInfo): Promi
  *     resolves credentials via step 1, returns LoginUser (id, role, username,
  *     password, expectedLogin). Unknown id → throw.
  *  3. loginAs(page, userId, testInfo?): getLoginUser → optional "login-user"
- *     annotation on the test → goto LOGIN_URL → fill Username/Password →
- *     click Login → returns the user object.
+ *     annotation on the test → goto LOGIN_URL → LoginPage.loginApplication()
+ *     (the only copy of the login steps) → returns the user object.
  *  4. ensureAuthenticated(page, testInfo?): remembers current URL → goto
  *     DASHBOARD_URL → if redirected to /auth/login: loginAs(admin), assert
  *     /dashboard\/index/, and REWRITE the env's storageState JSON so the

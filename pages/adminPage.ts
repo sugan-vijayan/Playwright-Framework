@@ -1,15 +1,17 @@
 import { BasePage } from "./00-basePage";
 
 export class AdminPage extends BasePage {
-  private readonly usernameFilter = this.Page.locator(
-    "//*[text()='System Users']//ancestor::*[@class='oxd-table-filter']//child::*[text()='Username']",
+  private readonly usernameFilter = this.Page.locator(".oxd-table-filter").getByText(
+    "Username",
+    { exact: true },
   );
   private readonly filterToggleButton = this.Page.locator(
     ".oxd-table-filter-header button",
   );
-  private readonly userRoleDropdown = this.Page.locator(
-    "//label[text()='User Role']//ancestor::div[@class='oxd-grid-item oxd-grid-item--gutters']//child::div[@class='oxd-select-text-input']",
-  );
+  // OrangeHRM does not link the label to its dropdown, so getByLabel cannot find it.
+  private readonly userRoleDropdown = this.Page.locator(".oxd-input-group")
+    .filter({ has: this.Page.getByText("User Role", { exact: true }) })
+    .locator(".oxd-select-text-input");
   private readonly employeeNameInput = this.Page.getByRole("textbox", {
     name: "Type for hints...",
   });
@@ -20,8 +22,9 @@ export class AdminPage extends BasePage {
   async searchUsersByRoleAndEmployee(
     userRole: string,
     employeeName: string,
-    employeeOption: string,
   ) {
+    // Wait for the filter panel first; on a slow page the check below would read "hidden" too early and close it.
+    await this.expectVisible(this.filterToggleButton);
     const filtersAreVisible = await this.usernameFilter.isVisible();
     if (!filtersAreVisible) {
       await this.click(this.filterToggleButton);
@@ -40,8 +43,6 @@ export class AdminPage extends BasePage {
     await this.expectVisible(matchingEmployeeOption);
     await this.click(matchingEmployeeOption);
     await this.click(this.searchButton);
-
-    await this.expectSingleMatchingUser(userRole, employeeOption);
   }
 
   async expectSingleMatchingUser(userRole: string, employeeOption: string) {

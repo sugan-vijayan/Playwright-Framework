@@ -22,10 +22,28 @@ on:
           - "@regression"
           - "@sanity"
         default: all
+      confirm_prod:
+        description: Production only - type "yes" to confirm an approved prod run
+        required: false
+        type: string
+        default: ""
+      story_key:
+        description: Jira story key for the Xray upload, for example <STORY_KEY> (optional; enables the story-key guard)
+        required: false
+        type: string
+        default: ""
   #push:
    # branches: [main, master]
+  schedule:
+    - cron: "30 20 * * *"   # nightly env:qaGe2 run, 20:30 UTC (runs from the default branch only)
   pull_request:
     branches: [main, master]
+    types: [opened, synchronize, reopened, labeled]   # adding a label starts a run
+
+# A newer run of the same pull request replaces the older one. Other runs never cancel each other.
+concurrency:
+  group: playwright-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 # Least privilege: this workflow only reads the repo (checkout).
 # Xray/Jira steps use their own secrets, not GITHUB_TOKEN.
@@ -35,9 +53,11 @@ permissions:
 jobs:
   # ------------------------------------------------------------------
   # JOB 1: decide the environment once, so every job below uses the same one.
-  #   manual run     -> environment chosen in "Run workflow"
-  #   pull request   -> label env:qaGe1 | env:qaGe2 | env:staging | env:prod
-  #                     (fails with a clear message if missing or more than one)
+  #   manual run     -> environment chosen in "Run workflow" (prod also needs confirm_prod = yes)
+  #   nightly run    -> qaGe2, all tests
+  #   pull request   -> label env:qaGe1 | env:qaGe2 | env:staging
+  #                     (fails with a clear message if missing or more than one);
+  #                     smoke tests unless a tag:* label says otherwise
   # ------------------------------------------------------------------
   resolve-env:
     runs-on: ubuntu-latest
@@ -51,6 +71,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ENV: ${{ github.event.inputs.test_env }}
           INPUT_TAG: ${{ github.event.inputs.test_tag }}
+          CONFIRM_PROD: ${{ github.event.inputs.confirm_prod }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
           allowed="qaGe1 qaGe2 staging prod"
@@ -58,11 +79,14 @@ jobs:
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             selected="$INPUT_ENV"
             selected_tag="$INPUT_TAG"
+          elif [ "$EVENT_NAME" = "schedule" ]; then
+            selected="qaGe2"
+            selected_tag="all"
           elif [ "$EVENT_NAME" = "pull_request" ]; then
             matches="$(echo "$PR_LABELS" | jq -r '.[] | select(startswith("env:")) | sub("^env:"; "")')"
             count="$(echo "$matches" | grep -c . || true)"
             if [ "$count" -eq 0 ]; then
-              echo "::error title=No environment label::Add exactly one label to this PR: env:qaGe1, env:qaGe2, env:staging or env:prod."
+              echo "::error title=No environment label::Add exactly one label to this PR: env:qaGe1, env:qaGe2 or env:staging."
               exit 1
             fi
             if [ "$count" -gt 1 ]; then
@@ -70,13 +94,19 @@ jobs:
               exit 1
             fi
             selected="$matches"
-            # tag:* label picks the grep filter; none means run everything
+            # tag:* label picks the grep filter; none means smoke
             selected_tag="$(echo "$PR_LABELS" | jq -r '.[] | select(startswith("tag:")) | sub("^tag:"; "")' | head -n1)"
-            selected_tag="${selected_tag:-all}"
+            selected_tag="${selected_tag:-@smoke}"
           fi
           if ! echo " $allowed " | grep -q " $selected "; then
             echo "::error title=Unknown environment::'$selected' is not one of: $allowed"
             exit 1
+          fi
+          if [ "$selected" = "prod" ]; then
+            if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$CONFIRM_PROD" != "yes" ]; then
+              echo "::error title=Production run blocked::Production runs only from 'Run workflow' with confirm_prod set to yes."
+              exit 1
+            fi
           fi
           if ! echo " $allowed_tags " | grep -q " $selected_tag "; then
             echo "::error title=Unknown test tag::'$selected_tag' is not one of: $allowed_tags"
@@ -85,6 +115,52 @@ jobs:
           echo "Testing environment: $selected (tag: $selected_tag)"
           echo "test_env=$selected" >> "$GITHUB_OUTPUT"
           echo "test_tag=$selected_tag" >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------
+  # QUALITY ("Code checks"): checks our code, not the application.
+  # It needs no browser, test site, Jira, Xray or passwords.
+  #
+  #   1. Type-check         finds wrong names, types or imports.
+  #                         Example: loginPage.loginAplication() (spelling mistake)
+  #   2. Lint               finds code that runs but is risky.
+  #                         Example: a missing "await", waitForTimeout, a test with no expect
+  #   3. Script unit tests  finds mistakes in our Jira and Xray scripts, using sample data only.
+  #                         Example: reading the wrong Xray key from a test title
+  #
+  # The missing "await" check matters most: without await, a test can pass
+  # before its check has finished, so a real bug is missed.
+  #
+  # Where it fits:
+  #   JOB 1 (environment) --> JOB 2 (tests, 4 shards) --> JOB 3 (report, Xray, Jira, email) --.
+  #                                                                                           |--> JOB 4 (test-gate)
+  #   Code checks (this job) -----------------------------------------------------------------'
+  #
+  # It starts on its own and waits for no other job, so it does not slow the tests down.
+  # test-gate needs all of them to be green.
+  # If it fails, the tests still run, but test-gate fails and blocks the merge.
+  # Run the same three checks on your machine before you push: npm run check
+  # ------------------------------------------------------------------
+  quality:
+    name: Code checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+    - name: Install dependencies
+      run: npm ci
+    # 1. Wrong names, types or imports (TypeScript)
+    - name: Type-check
+      run: npm run typecheck
+    # 2. Risky code, for example a missing await (rules are in eslint.config.mjs)
+    - name: Lint
+      run: npm run lint
+    # 3. Our own Node scripts, tested with sample data; nothing is sent to Jira or Xray
+    - name: Unit tests of the Jira and Xray scripts
+      run: npm run test:scripts
 
   # ------------------------------------------------------------------
   # JOB 2: run the tests in 4 parallel shards. Each shard saves a "blob"
@@ -105,36 +181,41 @@ jobs:
     env:
       test_env: ${{ needs.resolve-env.outputs.test_env }}
       test_tag: ${{ needs.resolve-env.outputs.test_tag }}
-      QA_GE1_LOGIN_ADMIN_USERNAME: ${{ secrets.QA_GE1_LOGIN_ADMIN_USERNAME }}
-      QA_GE1_LOGIN_ADMIN_PASSWORD: ${{ secrets.QA_GE1_LOGIN_ADMIN_PASSWORD }}
-      QA_GE1_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.QA_GE1_LOGIN_DUMMY_USERNAME }}
-      QA_GE2_LOGIN_ADMIN_USERNAME: ${{ secrets.QA_GE2_LOGIN_ADMIN_USERNAME }}
-      QA_GE2_LOGIN_ADMIN_PASSWORD: ${{ secrets.QA_GE2_LOGIN_ADMIN_PASSWORD }}
-      QA_GE2_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.QA_GE2_LOGIN_DUMMY_USERNAME }}
-      STAGING_LOGIN_ADMIN_USERNAME: ${{ secrets.STAGING_LOGIN_ADMIN_USERNAME }}
-      STAGING_LOGIN_ADMIN_PASSWORD: ${{ secrets.STAGING_LOGIN_ADMIN_PASSWORD }}
-      STAGING_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.STAGING_LOGIN_DUMMY_USERNAME }}
-      PROD_LOGIN_ADMIN_USERNAME: ${{ secrets.PROD_LOGIN_ADMIN_USERNAME }}
-      PROD_LOGIN_ADMIN_PASSWORD: ${{ secrets.PROD_LOGIN_ADMIN_PASSWORD }}
-      PROD_LOGIN_ESS_USER_1_USERNAME: ${{ secrets.PROD_LOGIN_DUMMY_USERNAME }}
     steps:
-    - uses: actions/checkout@v7
-    - uses: actions/setup-node@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        node-version: lts/*
+        node-version-file: .nvmrc
+        cache: npm
     - name: Install dependencies
       run: npm ci
     - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
+      run: npx playwright install --with-deps chromium
     - name: Run Playwright tests (shard)
       id: playwright-tests
       env:
         TEST_ENV: ${{ env.test_env }}
         TEST_TAG: ${{ env.test_tag }}
         SHARD: ${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+        # resolve-env already checked confirm_prod, so prod only gets this far when approved.
+        ALLOW_PROD: ${{ env.test_env == 'prod' && 'yes' || '' }}
+        # Only this step gets credentials, and only those of the selected environment.
+        QA_GE1_LOGIN_ADMIN_USERNAME: ${{ env.test_env == 'qaGe1' && secrets.QA_GE1_LOGIN_ADMIN_USERNAME || '' }}
+        QA_GE1_LOGIN_ADMIN_PASSWORD: ${{ env.test_env == 'qaGe1' && secrets.QA_GE1_LOGIN_ADMIN_PASSWORD || '' }}
+        QA_GE1_LOGIN_ESS_USER_1_USERNAME: ${{ env.test_env == 'qaGe1' && secrets.QA_GE1_LOGIN_DUMMY_USERNAME || '' }}
+        QA_GE2_LOGIN_ADMIN_USERNAME: ${{ env.test_env == 'qaGe2' && secrets.QA_GE2_LOGIN_ADMIN_USERNAME || '' }}
+        QA_GE2_LOGIN_ADMIN_PASSWORD: ${{ env.test_env == 'qaGe2' && secrets.QA_GE2_LOGIN_ADMIN_PASSWORD || '' }}
+        QA_GE2_LOGIN_ESS_USER_1_USERNAME: ${{ env.test_env == 'qaGe2' && secrets.QA_GE2_LOGIN_DUMMY_USERNAME || '' }}
+        STAGING_LOGIN_ADMIN_USERNAME: ${{ env.test_env == 'staging' && secrets.STAGING_LOGIN_ADMIN_USERNAME || '' }}
+        STAGING_LOGIN_ADMIN_PASSWORD: ${{ env.test_env == 'staging' && secrets.STAGING_LOGIN_ADMIN_PASSWORD || '' }}
+        STAGING_LOGIN_ESS_USER_1_USERNAME: ${{ env.test_env == 'staging' && secrets.STAGING_LOGIN_DUMMY_USERNAME || '' }}
+        PROD_LOGIN_ADMIN_USERNAME: ${{ env.test_env == 'prod' && secrets.PROD_LOGIN_ADMIN_USERNAME || '' }}
+        PROD_LOGIN_ADMIN_PASSWORD: ${{ env.test_env == 'prod' && secrets.PROD_LOGIN_ADMIN_PASSWORD || '' }}
+        PROD_LOGIN_ESS_USER_1_USERNAME: ${{ env.test_env == 'prod' && secrets.PROD_LOGIN_DUMMY_USERNAME || '' }}
       run: |
-        # Same "npm run env:<name>" as before, plus the shard, the blob reporter,
+        # "npm run env:<name>" (the specs named in package.json), plus the shard, the blob reporter,
         # and an optional --grep tag filter (all = no filter).
+        # The redact reporter must stay first: it masks passwords before the report is written.
         grep_arg=""
         if [ "$TEST_TAG" != "all" ]; then
           grep_arg="--grep=$TEST_TAG"
@@ -146,7 +227,7 @@ jobs:
         log="${RUNNER_TEMP:-/tmp}/shard-run.log"
         while true; do
           set +e
-          npm run "env:$TEST_ENV" -- --shard="$SHARD" --reporter=list,blob $grep_arg 2>&1 | tee "$log"
+          npm run "env:$TEST_ENV" -- --shard="$SHARD" --reporter=./Utlity-Helpers/redact-secrets-reporter.ts,list,blob $grep_arg 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -eq 0 ]; then
@@ -170,7 +251,7 @@ jobs:
         done
     - name: Upload blob report
       if: ${{ !cancelled() }}
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: blob-report-${{ matrix.shardIndex }}
         path: blob-report/
@@ -193,14 +274,15 @@ jobs:
       test_env: ${{ needs.resolve-env.outputs.test_env }}
       test_tag: ${{ needs.resolve-env.outputs.test_tag }}
     steps:
-    - uses: actions/checkout@v7
-    - uses: actions/setup-node@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        node-version: lts/*
+        node-version-file: .nvmrc
+        cache: npm
     - name: Install dependencies
       run: npm ci
     - name: Download blob reports
-      uses: actions/download-artifact@v7
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
       with:
         path: all-blob-reports
         pattern: blob-report-*
@@ -220,11 +302,13 @@ jobs:
       env:
         XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
         XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
-        XRAY_PROJECT_KEY: PTR
+        # Jira project key. To use another project, add the variable XRAY_PROJECT_KEY in the repo settings.
+        XRAY_PROJECT_KEY: ${{ vars.XRAY_PROJECT_KEY || 'PTR' }}
         XRAY_TEST_EXECUTION_KEY: ${{ vars.XRAY_TEST_EXECUTION_KEY || 'PTR-5' }}
+        XRAY_STORY_KEY: ${{ inputs.story_key }}
       run: node CI-PipelineScripts/3-Upload_xray.js
     - name: Add run history comment to Xray
-      if: ${{ always() && steps.xray-import.outcome == 'success' }}
+      if: ${{ always() && steps.xray-import.outputs.uploaded == 'true' }}
       env:
         JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
         JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
@@ -242,7 +326,7 @@ jobs:
           --header "Content-Type: application/json" \
           --data "$payload" \
           "$JIRA_BASE_URL/rest/api/2/issue/$TEST_EXECUTION_KEY/comment"
-    - uses: actions/upload-artifact@v7
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       id: upload-report
       if: ${{ !cancelled() }}
       with:
@@ -251,7 +335,7 @@ jobs:
           playwright-report/
           test-results/report.json
           test-results/junit-results.xml
-        retention-days: 30
+        retention-days: 7
 
     - name: Add test cases to workflow summary
       if: always()
@@ -273,7 +357,8 @@ jobs:
     # ACTIVE: Gmail SMTP (needs secrets MAIL_USERNAME, MAIL_PASSWORD = Gmail app password, REPORT_TO_EMAIL)
     - name: Send email
       if: always()
-      uses: dawidd6/action-send-mail@v3
+      continue-on-error: true   # a mail problem must not block a merge
+      uses: dawidd6/action-send-mail@4226df7daafa6fc901a43789c49bf7ab309066e7 # v3.11.0
       with:
         server_address: smtp.gmail.com
         server_port: 465
@@ -292,7 +377,7 @@ jobs:
     # ------------------------------------------------------------------
     # - name: Send email
     #   if: always()
-    #   uses: dawidd6/action-send-mail@v3
+    #   uses: dawidd6/action-send-mail@4226df7daafa6fc901a43789c49bf7ab309066e7 # v3.11.0
     #   with:
     #     server_address: smtp.office365.com
     #     server_port: 587
@@ -336,19 +421,25 @@ jobs:
   # ------------------------------------------------------------------
   test-gate:
     name: test-gate
-    needs: [resolve-env, test, report]
-    if: ${{ !cancelled() }}
+    needs: [resolve-env, quality, test, report]
+    if: ${{ always() }}   # a skipped check counts as passed, so this job must always run
     runs-on: ubuntu-latest
-    environment:
-      name: ${{ needs.resolve-env.outputs.test_env }}
     steps:
       - name: All tests completed
         run: |
           echo "Test environment: ${{ needs.resolve-env.outputs.test_env }}"
           echo "Test result: ${{ needs.test.result }}"
           echo "Report result: ${{ needs.report.result }}"
+          if [ "${{ needs.quality.result }}" != "success" ]; then
+            echo "::error::Code checks failed - cannot merge"
+            exit 1
+          fi
           if [ "${{ needs.test.result }}" != "success" ]; then
             echo "::error::Tests failed - cannot merge"
             exit 1
           fi
-          echo "All tests passed"
+          if [ "${{ needs.report.result }}" != "success" ]; then
+            echo "::error::Report or Xray upload failed - cannot merge"
+            exit 1
+          fi
+          echo "All tests passed and results were reported"

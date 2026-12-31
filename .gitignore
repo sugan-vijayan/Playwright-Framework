@@ -3,13 +3,24 @@
 node_modules/
 /test-results/
 /playwright-report/
+/docker-reports/
 /blob-report/
 /playwright/.cache/
 /Utlity-Helpers/StorageStateAuth/
 
+# Playwright trace files (may contain cookies/headers)
+*.trace.zip
+
 # Local credentials are loaded after the selected environment file.
 /environmentConfig/.env.local
 /environmentConfig/.env.*.local
+/.env
 
 # Local-only AI/MCP tooling artifacts (console logs, page snapshots)
 /.playwright-mcp/
+
+# AI QA workflow outputs (generated plans and reports)
+.ai-agents/workflow/plans/
+.ai-agents/workflow/reports/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

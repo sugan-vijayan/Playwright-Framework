@@ -20,8 +20,19 @@ export function loadEnvironment(): string {
   // VS Code test discovery may start without the environment set by an npm script.
   const selectedEnvironment = process.env.test_env || "qaGe2";
 
+  // A notice, not a prompt: a prompt would hang CI, VS Code and the MCP server.
+  // Shown once, because test_env is set below and worker processes inherit it.
+  if (!process.env.test_env) {
+    console.warn(
+      `[Playwright startup] NOTICE: test_env is not set. Using the default environment "${selectedEnvironment}". ` +
+        `To choose another, stop with Ctrl+C and set test_env to one of: ${supportedEnvironments.join(", ")}.`,
+    );
+  }
+
   try {
-    return loadEnvironmentConfig(selectedEnvironment);
+    const loadedEnvironment = loadEnvironmentConfig(selectedEnvironment);
+    process.env.test_env = selectedEnvironment;
+    return loadedEnvironment;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     console.error(
@@ -35,6 +46,13 @@ function loadEnvironmentConfig(selectedEnvironment: string): string {
   if (!supportedEnvironments.includes(selectedEnvironment)) {
     throw new Error(
       `Set test_env to one of: ${supportedEnvironments.join(", ")}`,
+    );
+  }
+
+  // Production needs a deliberate yes. ALLOW_PROD is read from the shell only, because no file is loaded yet.
+  if (selectedEnvironment === "prod" && process.env.ALLOW_PROD !== "yes") {
+    throw new Error(
+      'Production runs are blocked. After approval, set ALLOW_PROD to "yes" for this run only',
     );
   }
 
@@ -113,31 +131,37 @@ function loadEnvironmentConfig(selectedEnvironment: string): string {
  * WHAT
  *  - Single entry point that loads the right environment variables before
  *    Playwright tests run, so every spec sees BASE_URL, LOGIN_URL, etc.
- *  - Pure config loader: reads .env files into process.env, then validates
- *    them. It never runs tests itself.
+ *  - Config loader: resolves and validates the environment, then loads
+ *    environment-specific values into process.env. It never runs tests itself.
  *
  * WHY
  *  - Playwright supports multiple environments (prod, qaGe1, qaGe2, staging).
  *    This keeps environment-specific URLs out of the test code.
  *  - test_env is picked from an npm script (e.g. test:qa) but VS Code test
- *    discovery may not pass it, so "qaGe2" is the fallback default.
+ *    discovery may not pass it, so "qaGe2" is the fallback default,
+ *    with a printed notice so it is never used silently.
  *  - dotenv uses override: false so real shell/env vars still win over
  *    file values — CI can inject secrets without editing .env files.
  *  - Secrets live in .env.local (git-ignored); .env.<env> only has URLs.
  *  - Failing fast here means no tests run against the wrong/empty config.
  *
  * HOW
- *  1. loadEnvironment() reads process.env.test_env (default "qaGe2").
- *  2. loadEnvironmentConfig() rejects anything not in supportedEnvironments.
- *  3. Loads ../environmentConfig/.env.<test_env> via dotenv.config().
+ *  1. loadEnvironment() reads process.env.test_env (default "qaGe2",
+ *     announced once with a startup notice).
+ *  2. loadEnvironmentConfig() rejects anything not in supportedEnvironments
+ *     and validates the selected environment's configuration.
+ *     "prod" is also rejected unless ALLOW_PROD=yes is set in the shell.
+ *  3. Stores the resolved environment name in process.env.test_env so
+ *     credential lookup uses the same environment as URL configuration.
+ *  4. Loads ../environmentConfig/.env.<test_env> via dotenv.config().
  *     PLAYWRIGHT_ENVIRONMENT_LOAD_LOGGED is used so the dotenv tip is only
  *     printed once across workers.
- *  4. If ../environmentConfig/.env.local exists, loads it as a second layer
+ *  5. If ../environmentConfig/.env.local exists, loads it as a second layer
  *     (local credentials); missing file is fine, parse errors are fatal.
- *  5. For each required URL name (BASE_URL, LOGIN_URL, DASHBOARD_URL):
+ *  6. For each required URL name (BASE_URL, LOGIN_URL, DASHBOARD_URL):
  *     - must be present and non-blank
  *     - must parse via new URL() (catches typos like "htp://")
- *  6. Returns the environment name; playwright.config.ts calls this during
+ *  7. Returns the environment name; playwright.config.ts calls this during
  *     config load so all tests share the same validated env.
  *
  * EXAMPLE

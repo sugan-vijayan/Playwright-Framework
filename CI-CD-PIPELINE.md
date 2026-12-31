@@ -1,115 +1,128 @@
-### CI Environment Selection
+# CI/CD Pipeline: Environment Selection Guide
 
-The GitHub Actions workflow picks the test environment by trigger type: manual dispatch input → PR `env:*` label → `qaGe2` fallback for pushes. PRs without an `env:*` label fail fast before tests run.
+How `.github/workflows/playwright.yml` decides where and what to test. If this page and the workflow disagree, the workflow wins.
 
-> Full guide — expression, scenarios, setup, and per-release usage: **[CI-CD-PIPELINE.md](CI-CD-PIPELINE.md)**
+> **In VS Code:** `Ctrl + Shift + V` shows this file with proper tables and pictures. `Ctrl + K`, then `V` shows it side by side with the file. `Alt + Z` turns line wrapping on or off. If a picture shows only code, install the extension "Markdown Preview Mermaid Support". GitHub needs no setup.
 
+**Colours:** purple = runs the tests and reports, green = a check that can stop you, gray = a start or a result.
 
-# CI/CD Pipeline — Environment Selection Guide
+```mermaid
+flowchart TB
+    subgraph START[Three ways to start, then the same steps]
+        direction LR
+        T1["Manual: Run workflow<br/>you choose environment, tag"]
+        T2["Pull request to main<br/>one env label, smoke by default"]
+        T3["Nightly, once on main<br/>fixed: qaGe2, all tests"]
+        T1 ~~~ T2 ~~~ T3
+    end
 
-How the GitHub Actions workflow (`.github/workflows/playwright.yml`) decides **which environment** the Playwright tests run against.
+    START --> ENV["1. resolve-env<br/>Environment, tag?<br/>Is prod confirmed?"]
+    START --> CODE["Code checks<br/>Types, lint,<br/>script unit tests"]
 
-## The rule (first match wins)
+    ENV -- not allowed --> STOP["Stopped before any test"]
+    ENV -- allowed --> TESTS["2. Tests on 4 machines<br/>for example npm run env:qaGe2,<br/>filtered by the tag"]
 
+    TESTS --> REPORT
+    subgraph REPORT[3. One report for everyone]
+        direction LR
+        M["Merge the<br/>4 reports"] --> X["Send results<br/>to Xray"] --> J["Comment on the<br/>Test Execution"] --> K["Save the report<br/>for 7 days"] --> E["Send<br/>the email"]
+    end
+
+    REPORT --> GATE{"4. test-gate<br/>All green?"}
+    CODE --> GATE
+    GATE -- yes --> OK(["Run passed<br/>Pull request: merge is allowed"])
+    GATE -- no --> NO(["Run failed<br/>Pull request: merge is blocked"])
+
+    classDef run fill:#EEEDFE,stroke:#534AB7,color:#26215C
+    classDef check fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+    classDef plain fill:#EFEFEF,stroke:#5E5E5E,color:#2C2C2C
+    classDef box fill:none,stroke:#878787
+    class TESTS,M,X,J,K,E run
+    class ENV,CODE,GATE check
+    class T1,T2,T3,STOP,OK,NO plain
+    class START,REPORT box
 ```
-1. Manual dispatch input picked?     → use it
-2. PR has an env:* label?            → use it
-3. Push to main/master?              → qaGe2
-4. PR with NO env:* label?           → FAIL (no tests run)
-```
 
-> **Manual = your choice. PR = label decides. No label on PR = fail. Push to main = qaGe2.**
+### What each job does
 
-## The expression
+| Job | What it does | If it fails |
+|---|---|---|
+| **1. resolve-env** | Reads the environment and tag. Blocks a wrong choice, and `prod` without `confirm_prod = yes` | No test runs, and the merge is blocked |
+| **Code checks** | Type check, lint and script unit tests. Starts at once and waits for no other job | The tests still run, but the merge is blocked |
+| **2. Tests** | Runs `npm run env:<name>` in 4 parts at the same time. Each machine gets only that environment's login | The report is still made, and the merge is blocked |
+| **3. Report** | Merges the 4 parts, updates Xray, comments on the Test Execution (`PTR-5` by default), saves the report and sends the email | The merge is blocked. A failed email alone does not block it |
+| **4. test-gate** | Always runs last and looks at all the jobs above | This is the one check that branch protection needs |
 
-Both `environment.name` and `env.test_env` in `playwright.yml` use the same expression:
+### Example: run 77 (30 December 2026)
 
-```yaml
-github.event.inputs.test_env
-|| (contains(github.event.pull_request.labels.*.name, 'env:qaGe1') && 'qaGe1')
-|| (contains(github.event.pull_request.labels.*.name, 'env:qaGe2') && 'qaGe2')
-|| (contains(github.event.pull_request.labels.*.name, 'env:staging') && 'staging')
-|| (contains(github.event.pull_request.labels.*.name, 'env:prod') && 'prod')
-|| 'qaGe2'
-```
+Manual run on the working branch, `qaGe2`, `@smoke`: all jobs green, 9 of 9 tests passed (5 login, 4 My Leave), results in the Test Execution, email received.
 
-How it evaluates for a PR (no manual input):
+## What runs when
 
-- `inputs.test_env` → empty, move on
-- labels checked in order: `env:qaGe1`? `env:qaGe2`? `env:staging`? `env:prod`?
-- first matching label wins; none → `'qaGe2'` fallback (unused on PRs — see guard below)
+| Trigger | Environment | Tests |
+|---|---|---|
+| Pull request to `main` | From its one `env:*` label | `@smoke`, or the `tag:*` label |
+| Nightly, 20:30 UTC | `qaGe2` | All |
+| Manual (**Actions > Playwright Tests > Run workflow**) | Your choice | Your choice |
 
+These choices apply only inside the files that `npm run env:<name>` runs: `01Loginpage.spec.ts`, and on `qaGe2` also `PTR-30-my-leave.spec.ts`. A new spec runs here only after its file is added to the script in `package.json`.
 
-## To set the labels
-go to your repo, then the Pull requests tab, then click Labels next on left side. Click New label and create these four, using the names exactly:
+Pushes do not start a run. The nightly run starts only after the workflow is on the default branch.
 
-| Name          | Suggested description |
-|---------------|-----------------------|
-| `env:qaGe1`   | Run Playwright tests on qaGe1 |
-| `env:qaGe2`   | Run Playwright tests on qaGe2 |
-| `env:staging` | Run Playwright tests on staging |
-| `env:prod`    | Run Playwright tests on prod |
+## Labels for a pull request
 
-## Quick reference
+- **Environment, exactly one:** `env:qaGe1`, `env:qaGe2` or `env:staging`. With none, or more than one, the run stops before any test.
+- **Tests, optional:** `tag:@smoke`, `tag:@regression` or `tag:all`.
 
-| # | Scenario           | Trigger           | Env used         | Guard step   | Tests run? |
-|---|--------------------|-------------------|------------------|--------------|------------|
-| 1 | Manual dispatch    | `workflow_dispatch` | chosen input   | skipped      | ✅         |
-| 2 | PR + `env:*` label | `pull_request`    | label env        | skipped      | ✅         |
-| 3 | PR, no label       | `pull_request`    | qaGe2 (unused)   | **fails**    | ❌         |
-| 4 | Push to main/master| `push`            | qaGe2            | skipped      | ✅         |
+Adding a label starts a new run and stops the older run of the same pull request. If you remove a wrong label, add the right one after it.
 
-## Scenario details
+Create the labels once under **Pull requests > Labels**, with these exact names.
 
-### 1. Manual dispatch (`workflow_dispatch`)
+## The `story_key` box in a manual run
 
-1. Repo → **Actions** → **Playwright Tests** → **Run workflow** → pick branch → choose `test_env` → Run.
-2. `inputs.test_env` wins (priority 1) → job enters that GitHub environment.
-3. Guard step skipped (not a `pull_request`).
-4. `npm run env:<chosen>` → tests run → reports/email/Xray all show the chosen env.
+Optional. It stops an Xray upload when a test title starts with the story number instead of its test case number. It does not choose which tests run, and it does not link tests to the story.
 
-### 2. PR with `env:*` label (`pull_request`)
+Example: `PTR-30` is the story, `PTR-45` is its test case (made-up number).
 
-1. Push branch, open PR → `main`, add label e.g. `env:qaGe1`.
-2. GitHub triggers via `pull_request` — **adding/removing a label also re-triggers it**.
-3. Expression finds the label → `test_env` set → job enters that GitHub environment.
-4. Guard step skipped (label exists).
-5. `npm run env:<label env>` → tests run → reports show that env.
+| Test title | `story_key` box | Result |
+|---|---|---|
+| `PTR-45 - should open My Leave page` | `PTR-30` or empty | Uploaded to test case PTR-45 |
+| `PTR-30 - should open My Leave page` (mistake) | `PTR-30` | Stopped, nothing is uploaded |
+| `PTR-30 - should open My Leave page` (mistake) | Empty | Mistake not noticed; the upload is tried against the story |
 
-### 3. PR with NO label — fail-fast
+Use it on the first run after you add tests for a new story. If it is empty, the log says the check was skipped. That is not an error.
 
-1. PR opened without any `env:*` label.
-2. Expression falls back to `qaGe2` at job level, but...
-3. First step `Verify environment label` detects `pull_request` + no env label → prints:
+## Production
 
-   ```
-   ::error::No env:* label on this PR. Add one of: env:qaGe1, env:qaGe2, env:staging, env:prod
-   ```
+- A pull request cannot run on `prod`.
+- Use a manual run, choose `prod`, and type `yes` in `confirm_prod`.
+- The environment box alone decides where the tests run. `confirm_prod` is checked only when the environment is `prod`:
 
-   → job fails **before** checkout/tests — no reports, no emails.
-4. Fix: add the label → workflow auto re-runs.
+  | Environment | `confirm_prod` | Result |
+  |---|---|---|
+  | `qaGe1`, `qaGe2` or `staging` | Empty | Runs on that environment |
+  | `qaGe1`, `qaGe2` or `staging` | `yes` | Runs on that environment, "yes" is ignored |
+  | `prod` | Empty | Stopped before any test |
+  | `prod` | `yes` | Runs on production |
 
-### 4. Push to `main`/`master` (`push`)
+- Type exactly `yes` in small letters. Leave the box empty for every other environment.
+- On your own machine, `prod` is blocked unless `ALLOW_PROD=yes` is set for that run.
+- **To do once in GitHub:** under **Settings > Environments > prod**, add required reviewers. This makes a second person approve each production run.
 
-1. Direct push/merge to `main` triggers the workflow.
-2. No inputs, no PR labels → fallback `qaGe2`.
-3. Guard step skipped (not a `pull_request`) → tests run on qaGe2 normally.
+## Merge check
 
-## Per-release usage
+`test-gate` is the check to require in branch protection. It fails if the code checks, the tests, the merged report or the Xray upload fail. A failed email does not block a merge.
 
-- **This release (qaGe1):** label PRs `env:qaGe1` → tests run on qaGe1.
-- **Next release (qaGe2):** label PRs `env:qaGe2` → tests run on qaGe2.
-- Just swap the label each release — **no workflow changes needed**.
+## Code checks
+
+The **Code checks** job runs the type check, the lint rules and the unit tests of the Jira and Xray scripts. It needs no browser or login. Run the same checks before you push: `npm run check`.
+
+## Secrets
+
+- The test step receives only the login details of the selected environment.
+- Passwords are masked in reports, and trace recording is off in CI. Reports are kept for 7 days.
+- **To do once in GitHub:** store each login under its own environment (**Settings > Environments**) and delete the repository-wide copy.
 
 ## One-time setup
 
-- **Labels:** create once under **Settings → Labels**: `env:qaGe1`, `env:qaGe2`, `env:staging`, `env:prod` (or let GitHub auto-create them via the PR label picker).
-- **Environments:** `qaGe1`, `qaGe2`, `staging`, `prod` must exist under **Settings → Environments** — otherwise the job fails at startup with "environment not found".
-
-## Where to add the label
-
-On the **PR page** (not at merge time):
-
-- Right sidebar → **Labels** → ⚙️ → select `env:qaGe1`
-- Or when creating the PR, use the Labels option in the "Open a pull request" form
-- Can be changed anytime — the workflow re-runs automatically on label changes
+The environments `qaGe1`, `qaGe2`, `staging` and `prod` must exist under **Settings > Environments**.

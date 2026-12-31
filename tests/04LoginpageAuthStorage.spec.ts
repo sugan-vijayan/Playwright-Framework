@@ -1,6 +1,10 @@
 import { test } from "../pages/customFixtures/fixtures";
 
-test.describe("Authenticated dashboard", () => {
+// No Xray Test exists for these yet, so the Xray upload leaves them out. Remove the annotation once they have keys.
+test.describe("Authenticated dashboard", {
+  tag: "@smoke",
+  annotation: { type: "xray", description: "none" },
+}, () => {
   // test.use({ storageState: "Utlity-Helpers/StorageStateAuth/orangehrm-auth.json" });
 
   test("opens the dashboard using saved authentication state", async ({ pageObjects }) => {

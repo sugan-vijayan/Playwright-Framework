@@ -1,0 +1,25 @@
+# Keep the build context small and keep secrets out of the image.
+node_modules
+test-results
+playwright-report
+blob-report
+docker-reports
+playwright/.cache
+Utlity-Helpers/StorageStateAuth
+
+# Secrets: passed at run time with --env-file, never baked into the image.
+.env
+environmentConfig/.env.local
+environmentConfig/.env.*.local
+
+# Local and generated files.
+.git
+.github
+.vscode
+.playwright
+.playwright-mcp
+.playwright-cli
+.ai-agents/workflow/plans
+.ai-agents/workflow/reports
+*.pptx
+*.trace.zip

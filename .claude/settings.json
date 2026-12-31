@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./environmentConfig/.env*)",
+      "Read(./.env*)",
+      "Read(./Utlity-Helpers/StorageStateAuth/**)"
+    ],
+    "ask": [
+      "Bash(npm run xray:publish -- *)",
+      "Bash(npm run xray:create -- *)",
+      "PowerShell(npm run xray:publish -- *)",
+      "PowerShell(npm run xray:create -- *)"
+    ]
+  }
+}
