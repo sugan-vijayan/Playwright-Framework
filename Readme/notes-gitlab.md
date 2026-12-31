@@ -586,6 +586,29 @@ The job `send-email` runs last. It uses the same script as GitHub (`1-Report_mai
 
 **Which pipeline sent it?** The email and the Jira comment now show `Pipeline: GitHub Actions` or `Pipeline: GitLab CI/CD`. The scripts check `GITLAB_CI`, which GitLab sets in every job.
 
+### 7B: Xray and Jira, with a play button
+
+The job `upload-to-xray` has `when: manual`. It waits for a click on ▶, because it writes to the real Jira (PTR-5).
+
+| Job | `when` | How it starts |
+|---|---|---|
+| `merge-report`, `send-email` | `always` | By itself, even when a test failed |
+| `upload-to-xray` | `manual` | Only after a click on ▶ |
+
+- Look at the report or email first, then click ▶.
+- Without a click, nothing goes to Jira and the pipeline is still green.
+- A click uploads the results to Xray and adds a comment in Jira.
+- The button is ready even when a test failed, so failed results can go to Xray too.
+- `story_key` is an optional choice at the start. It checks that the results belong to that story.
+
+**Add these in Settings → CI/CD → Variables** (**untick** Protect variable):
+
+| Key | Visibility |
+|---|---|
+| `XRAY_CLIENT_ID`, `XRAY_CLIENT_SECRET` | Masked |
+| `JIRA_BASE_URL` | Visible |
+| `JIRA_USER_EMAIL`, `JIRA_API_TOKEN` | Masked |
+
 ---
 
 ## Problems we saw and their reasons
