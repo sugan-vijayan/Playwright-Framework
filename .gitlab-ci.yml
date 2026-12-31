@@ -17,11 +17,11 @@ spec:
       default: ""
 ---
 
-# When a pipeline may start: only by hand for now (Build > Pipelines > New pipeline),
-# to save the free monthly minutes.
+# When a pipeline may start:
 workflow:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "web"       # by hand: Build > Pipelines > New pipeline
+    - if: $CI_PIPELINE_SOURCE == "schedule"  # nightly: the time is set in Build > Pipeline schedules
 
 stages:
   - check

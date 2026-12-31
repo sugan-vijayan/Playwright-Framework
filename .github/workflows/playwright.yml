@@ -35,7 +35,7 @@ on:
   #push:
    # branches: [main, master]
   schedule:
-    - cron: "30 20 * * *"   # nightly env:qaGe2 run, 20:30 UTC (runs from the default branch only)
+    - cron: "30 15 * * *"   # nightly env:qaGe2 run, 15:30 UTC = 9:00 PM IST (runs from the default branch only)
   pull_request:
     branches: [main, master]
     types: [opened, synchronize, reopened, labeled]   # adding a label starts a run

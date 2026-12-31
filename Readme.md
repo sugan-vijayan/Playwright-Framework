@@ -232,7 +232,7 @@ npx playwright test --list
 
 `.github/workflows/playwright.yml`:
 
-- Runs on manual dispatch, nightly (20:30 UTC, `env:qaGe2`), and on pull requests to `main` or `master` (smoke tests by default).
+- Runs on manual dispatch, nightly (9:00 PM IST, which is 15:30 UTC, `env:qaGe2`), and on pull requests to `main` or `master` (smoke tests by default).
 - Lets manual runs choose `qaGe1`, `qaGe2`, `staging`, or `prod`; default is `qaGe2`. `prod` also needs `confirm_prod` set to `yes` and cannot be run from a pull request.
 - Uses the selected GitHub environment and sets `test_env`.
 - Runs `npm ci`, installs Playwright browsers, then runs `npm run env:<selected environment>`.

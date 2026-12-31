@@ -17,7 +17,7 @@ These notes grow as we finish each step.
 | 5 | First small `.gitlab-ci.yml` (code checks only) | Done: green on my PC runner |
 | 6 | Tests, environments and passwords | Done for `qaGe2` |
 | 7 | Report, Xray, Jira comment and email | Done |
-| 8 | Rules: merge request, nightly, prod block | Not started |
+| 8 | Rules: merge request, nightly, prod block | **Now** |
 | 9 | Interview questions | Added at each step |
 
 ---
@@ -615,6 +615,42 @@ The job `upload-to-xray` has `when: manual`. It waits for a click on ▶, becaus
 | `JIRA_USER_EMAIL`, `JIRA_API_TOKEN` | Masked |
 
 **Tried and removed (2026-12-31):** a `start` job with ▶ before all jobs. It needed one more click and could not choose the environment, so we use only **New pipeline**.
+
+---
+
+## Step 8: Rules
+
+| Part | What we do | Status |
+|---|---|---|
+| 8A | Nightly run at 9:00 PM IST | **Now** |
+| 8B | Merge request: smoke tests, merge only when green | Not started |
+| 8C | Prod only with a clear confirmation | Not started |
+| 8D | Try again when the login setup fails | Not started |
+
+### 8A: Nightly run
+
+| | GitHub | GitLab |
+|---|---|---|
+| Where the time is set | In the file: `cron: "30 15 * * *"` | On the website: **Build → Pipeline schedules** |
+| Time zone | Always UTC. 15:30 UTC = 9:00 PM IST | You choose the time zone |
+| Branch | Only the default branch (`main`) | You choose the branch |
+| Before | 20:30 UTC = 2:00 AM IST | No nightly run |
+
+The file only allows scheduled runs, with `$CI_PIPELINE_SOURCE == "schedule"`.
+
+**Set it on GitLab:** project → **Build → Pipeline schedules → New schedule**
+
+| Field | Value |
+|---|---|
+| Description | `Nightly qaGe2` |
+| Interval pattern | Custom: `0 21 * * *` |
+| Cron timezone | Kolkata (UTC+5:30) |
+| Target branch | The working branch, until `main` has `.gitlab-ci.yml` |
+| Inputs | `test_env` = `qaGe2`, `test_tag` = `all` |
+
+While my PC is the runner, the PC and Docker must be on at 9:00 PM. If not, the jobs wait as **Pending**.
+
+**How to read `0 21 * * *`:** minute 0, hour 21, every day, every month, every weekday.
 
 ---
 

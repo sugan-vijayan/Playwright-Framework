@@ -62,7 +62,7 @@ Manual run on the working branch, `qaGe2`, `@smoke`: all jobs green, 9 of 9 test
 | Trigger | Environment | Tests |
 |---|---|---|
 | Pull request to `main` | From its one `env:*` label | `@smoke`, or the `tag:*` label |
-| Nightly, 20:30 UTC | `qaGe2` | All |
+| Nightly, 9:00 PM IST (15:30 UTC) | `qaGe2` | All |
 | Manual (**Actions > Playwright Tests > Run workflow**) | Your choice | Your choice |
 
 These choices apply only inside the files that `npm run env:<name>` runs: `01Loginpage.spec.ts`, and on `qaGe2` also `PTR-30-my-leave.spec.ts`. A new spec runs here only after its file is added to the script in `package.json`.
