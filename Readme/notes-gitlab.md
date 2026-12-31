@@ -407,8 +407,8 @@ To only take a break, do not uninstall. Use `docker stop gitlab-runner`.
 | Part | What we do | Status |
 |---|---|---|
 | 6A | Add the login values in GitLab | Done |
-| 6B | One test job for `qaGe2`, smoke tests only | **Now** |
-| 6C | Choose the environment and the tag | Not started |
+| 6B | One test job for `qaGe2`, smoke tests only | Done: green on my PC runner |
+| 6C | Choose the environment and the tag | **Now** |
 | 6D | Split the tests into 4 jobs | Not started |
 
 ### 6A: Login values
@@ -461,6 +461,57 @@ playwright-tests:
 **Order:** my PC runs one job at a time by default. On GitLab's machines both jobs can run together.
 
 **Node version:** the Playwright image has Node 26. `code-checks` uses Node 24, as in `.nvmrc`.
+
+**See the report:** open the job → **Job artifacts** (right side) → **Browse** → `playwright-report` → `index.html`. If it does not open well, use **Download** and open it on the PC.
+
+**Result (2026-12-31):** `playwright-tests` passed on `my-pc` with the smoke tests on `qaGe2`.
+
+### 6C: Choose the environment and the tag
+
+GitHub calls these **workflow_dispatch inputs**. GitLab calls them **inputs**. They are at the top of the file:
+
+```yaml
+spec:
+  inputs:
+    test_env:
+      description: "Environment to test"
+      default: "qaGe2"
+      options: ["qaGe1", "qaGe2", "staging"]  # prod is left out on purpose for now
+    test_tag:
+      description: "Which tests to run"
+      default: "@smoke"
+      options: ["all", "@smoke", "@regression", "@sanity"]
+---
+```
+
+The test job uses the choice like this:
+
+```yaml
+  environment:
+    name: $[[ inputs.test_env ]]
+  variables:
+    test_env: $[[ inputs.test_env ]]
+    test_tag: "$[[ inputs.test_tag ]]"
+```
+
+| Part | Meaning |
+|---|---|
+| `options` | The list to choose from |
+| `default` | Used when nothing is changed |
+| `---` | Ends the choices. The normal pipeline starts below it |
+| `$[[ inputs.test_env ]]` | GitLab puts the choice here before the run starts |
+| `environment` | Tells GitLab which environment the job uses |
+
+**Login values for the other environments** (add them as in 6A before you run there):
+
+| Environment | Keys |
+|---|---|
+| `qaGe1` | `QA_GE1_LOGIN_ADMIN_USERNAME`, `QA_GE1_LOGIN_ADMIN_PASSWORD` |
+| `staging` | `STAGING_LOGIN_ADMIN_USERNAME`, `STAGING_LOGIN_ADMIN_PASSWORD` |
+
+`qaGe1` and `staging` run only the login file. `qaGe2` also runs My Leave (PTR-30).
+
+`prod` is not in the list. We add it in Step 8 with a confirm check.
 
 ---
 

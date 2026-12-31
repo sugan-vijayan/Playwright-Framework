@@ -1,6 +1,19 @@
 # GitLab pipeline. GitHub does not read this file; it uses .github/workflows/playwright.yml.
 # Step-by-step notes: Readme/notes-gitlab.md
 
+# The choices shown when you click New pipeline. The line "---" ends them.
+spec:
+  inputs:
+    test_env:
+      description: "Environment to test"
+      default: "qaGe2"
+      options: ["qaGe1", "qaGe2", "staging"]  # prod is left out on purpose for now
+    test_tag:
+      description: "Which tests to run"
+      default: "@smoke"
+      options: ["all", "@smoke", "@regression", "@sanity"]
+---
+
 # When a pipeline may start: only by hand for now (Build > Pipelines > New pipeline),
 # to save the free monthly minutes.
 workflow:
@@ -22,16 +35,27 @@ code-checks:
     - npm run lint          # risky code, for example a missing await
     - npm run test:scripts  # our own Jira and Xray scripts, with sample data
 
-# Playwright tests on qaGe2. Only @smoke for now, to keep the first run short.
+# Playwright tests on the chosen environment, filtered by the chosen tag.
 # The login values come from Settings > CI/CD > Variables, never from this file.
 playwright-tests:
   stage: test
   image: mcr.microsoft.com/playwright:v1.66.0-noble  # same version as in package.json
   needs: []                 # like GitHub: failed code checks do not stop the tests
   timeout: 30 minutes
+  environment:
+    name: $[[ inputs.test_env ]]
+  variables:
+    test_env: $[[ inputs.test_env ]]
+    test_tag: "$[[ inputs.test_tag ]]"
   script:
     - npm ci
-    - npm run env:qaGe2 -- --grep=@smoke
+    # "all" means no tag filter
+    - |
+      if [ "$test_tag" = "all" ]; then
+        npm run "env:$test_env"
+      else
+        npm run "env:$test_env" -- --grep="$test_tag"
+      fi
   artifacts:
     when: always            # keep the report even when a test fails
     paths:
