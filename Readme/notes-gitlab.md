@@ -408,8 +408,8 @@ To only take a break, do not uninstall. Use `docker stop gitlab-runner`.
 |---|---|---|
 | 6A | Add the login values in GitLab | Done |
 | 6B | One test job for `qaGe2`, smoke tests only | Done: green on my PC runner |
-| 6C | Choose the environment and the tag | **Now** |
-| 6D | Split the tests into 4 jobs | Not started |
+| 6C | Choose the environment and the tag | Done for `qaGe2` |
+| 6D | Split the tests into 4 jobs | **Now** |
 
 ### 6A: Login values
 
@@ -513,6 +513,36 @@ The test job uses the choice like this:
 
 `prod` is not in the list. We add it in Step 8 with a confirm check.
 
+**Result (2026-12-31):** `qaGe2` with `@regression` passed on `my-pc`. `qaGe1` and `staging` are not tried yet, because their login values are not added.
+
+### 6D: Split the tests into 4 jobs
+
+The tests are split into 4 parts (**shards**). Then one job joins the 4 results into one report, as in GitHub.
+
+```mermaid
+flowchart LR
+    T1["playwright-tests 1/4"] --> M["merge-report<br/>one HTML report"]
+    T2["playwright-tests 2/4"] --> M
+    T3["playwright-tests 3/4"] --> M
+    T4["playwright-tests 4/4"] --> M
+    C["code-checks<br/>runs on its own"]
+```
+
+| Part | Meaning |
+|---|---|
+| `parallel: 4` | GitLab makes 4 copies of the job. GitHub uses `matrix` for this |
+| `$CI_NODE_INDEX/$CI_NODE_TOTAL` | GitLab fills in `1/4`, `2/4`, `3/4`, `4/4` |
+| `blob` | Raw results of one part, made for joining later |
+| `redact-secrets-reporter` | Must stay first. It masks passwords in the results |
+| `merge-reports` | Joins the 4 raw results |
+| `reports: junit` | Shows the results in the **Tests** tab of the pipeline |
+
+The report is now in the **merge-report** job, not in the test jobs.
+
+**Is it faster?** Not on my PC, because it runs one job at a time. On GitLab's machines the 4 jobs can run together.
+
+**Different from GitHub for now:** GitHub tries again, up to 3 times, when the login setup fails because the site is slow. We can add this in Step 8.
+
 ---
 
 ## Problems we saw and their reasons
@@ -572,6 +602,9 @@ Files that a job saves, for example the test report. Without them, everything is
 
 **10. Shared runner or your own runner?**
 GitLab manages shared runners. A company uses its own to reach internal sites, control the tools and avoid the minutes limit.
+
+**11. How do you run tests in parallel in GitLab?**
+With `parallel: 4`. GitLab makes 4 copies of the job, and `--shard=$CI_NODE_INDEX/$CI_NODE_TOTAL` gives each one a different part of the tests. A last job joins the reports.
 
 ---
 
