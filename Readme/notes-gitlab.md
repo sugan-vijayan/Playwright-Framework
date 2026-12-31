@@ -16,7 +16,7 @@ These notes grow as we finish each step.
 | 4 | Push the code | Done |
 | 5 | First small `.gitlab-ci.yml` (code checks only) | Done: green on my PC runner |
 | 6 | Tests, environments and passwords | Done for `qaGe2` |
-| 7 | Report, Xray, Jira comment and email | **Now** (HTML report done) |
+| 7 | Report, Xray, Jira comment and email | **Now** (report and email done) |
 | 8 | Rules: merge request, nightly, prod block | Not started |
 | 9 | Interview questions | Added at each step |
 
@@ -558,8 +558,8 @@ The report is now in the **merge-report** job, not in the test jobs. Its artifac
 
 | Part | What we do | Status |
 |---|---|---|
-| 7A | Send the report by email | **Now** |
-| 7B | Upload to Xray and comment in Jira | Not started |
+| 7A | Send the report by email | Done |
+| 7B | Upload to Xray and comment in Jira, with a play button | **Now** |
 
 ### 7A: Email
 
@@ -581,6 +581,8 @@ The job `send-email` runs last. It uses the same script as GitHub (`1-Report_mai
 | `allow_failure: true` | A mail problem shows a warning, not a red pipeline |
 
 **Why save the result of each job?** A job can break before its tests run. Then no test is marked as failed, and the email could wrongly say PASSED. The email says PASSED only when all 4 jobs were successful.
+
+**Result (2026-12-31):** all 7 jobs passed in 3 minutes 52 seconds on `my-pc`, and the email arrived with `[PASSED] GitLab: ...` in the subject.
 
 **Which pipeline sent it?** The email and the Jira comment now show `Pipeline: GitHub Actions` or `Pipeline: GitLab CI/CD`. The scripts check `GITLAB_CI`, which GitLab sets in every job.
 
