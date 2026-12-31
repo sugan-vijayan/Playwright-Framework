@@ -1,0 +1,22 @@
+# GitLab pipeline. GitHub does not read this file; it uses .github/workflows/playwright.yml.
+# Step-by-step notes: Readme/notes-gitlab.md
+
+# When a pipeline may start: only by hand for now (Build > Pipelines > New pipeline),
+# to save the free monthly minutes.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+stages:
+  - check
+
+# Same work as the "Code checks" job in GitHub. No Playwright tests, no passwords.
+code-checks:
+  stage: check
+  image: node:24            # same Node version as .nvmrc
+  timeout: 10 minutes
+  script:
+    - npm ci
+    - npm run typecheck     # wrong names, types or imports
+    - npm run lint          # risky code, for example a missing await
+    - npm run test:scripts  # our own Jira and Xray scripts, with sample data
