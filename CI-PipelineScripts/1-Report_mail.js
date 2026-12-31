@@ -93,6 +93,8 @@ function buildEmailHtml({ cases, environment, testType = 'all', runUrl, artifact
   const overall = getOverallStatus(cases);
   const notice = getIncompleteNotice(cases);
   const cell = 'padding:6px;border:1px solid #ccc';
+  // GitLab sets GITLAB_CI=true in every job, so the email shows which pipeline ran.
+  const pipeline = process.env.GITLAB_CI ? 'GitLab CI/CD' : 'GitHub Actions';
 
   const rows = cases.length
     ? cases.map((test) => `<tr>
@@ -102,7 +104,7 @@ function buildEmailHtml({ cases, environment, testType = 'all', runUrl, artifact
     : `<tr><td colspan="2" style="${cell}">No test cases were recorded.</td></tr>`;
 
   const links = [
-    runUrl && `<a href="${escapeHtml(runUrl)}">Open GitHub Actions run</a>`,
+    runUrl && `<a href="${escapeHtml(runUrl)}">Open ${pipeline} run</a>`,
     artifactUrl && `<a href="${escapeHtml(artifactUrl)}">Download Playwright report</a>`,
   ].filter(Boolean).join('<br>');
 
@@ -116,6 +118,7 @@ function buildEmailHtml({ cases, environment, testType = 'all', runUrl, artifact
 <h2>Playwright run: ${escapeHtml(environment)} | Suite: ${escapeHtml(testType)} -
   <span style="color:${overall === 'PASSED' ? STATUS_COLOR.passed : STATUS_COLOR.failed}">${overall}</span></h2>
 ${warning}
+<p>Pipeline: ${pipeline}</p>
 <p>Total: ${cases.length} |
   <b style="color:${STATUS_COLOR.passed}">Passed: ${count('passed')}</b> |
   <b style="color:${STATUS_COLOR.failed}">Failed: ${count('failed')}</b> |
@@ -143,7 +146,7 @@ async function writeEmailReport() {
     environment: process.env.test_env || 'unknown',
     testType: process.env.test_tag || 'all',
     organisation: process.env.ORG_NAME || 'Playwright E2E Framework : Sugan',
-    runUrl: process.env.GITHUB_RUN_URL,
+    runUrl: process.env.GITHUB_RUN_URL || process.env.CI_PIPELINE_URL,
     artifactUrl: process.env.REPORT_ARTIFACT_URL,
   });
 

@@ -27,17 +27,20 @@ async function buildXrayComment() {
   const suite = process.env.TEST_TAG || 'all';
   const testJobResult = process.env.TEST_RESULT || 'unknown';
   const runUrl = process.env.RUN_URL || '';
+  // GitLab sets GITLAB_CI=true in every job, so the comment shows which pipeline ran.
+  const pipeline = process.env.GITLAB_CI ? 'GitLab CI/CD' : 'GitHub Actions';
   const overall = getOverallStatus(cases, testJobResult);
   const notice = getIncompleteNotice(cases, testJobResult);
 
   const lines = [
     'Playwright CI run',
+    `Pipeline: ${pipeline}`,
     `Environment: ${environment}`,
     `Suite: ${suite}`,
     `Result: ${testJobResult}`,
     `Overall: ${overall}`,
     `Time: ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`,
-    runUrl && `GitHub run: ${runUrl}`,
+    runUrl && `Run: ${runUrl}`,
     '',
   ].filter(Boolean);
 

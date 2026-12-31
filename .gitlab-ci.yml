@@ -59,10 +59,15 @@ playwright-tests:
         grep_arg="--grep=$test_tag"
       fi
       npm run "env:$test_env" -- --shard="$CI_NODE_INDEX/$CI_NODE_TOTAL" --reporter=./Utlity-Helpers/redact-secrets-reporter.ts,list,blob $grep_arg
+  # Saves the result of this job, so send-email knows when a job broke before its tests ran.
+  after_script:
+    - mkdir -p shard-status
+    - echo "$CI_JOB_STATUS" > "shard-status/$CI_NODE_INDEX.txt"
   artifacts:
     when: always            # keep the results even when a test fails
     paths:
       - blob-report/
+      - shard-status/
     expire_in: 1 day
 
 # Joins the results of the 4 test jobs into one report.
@@ -78,6 +83,7 @@ merge-report:
   script:
     - npm ci
     - npx playwright merge-reports --reporter=html,json,junit ./blob-report
+    - echo "$CI_JOB_ID" > test-results/report-job-id.txt  # for the report link in the email
   artifacts:
     when: always
     paths:
@@ -86,3 +92,52 @@ merge-report:
     reports:
       junit: test-results/junit-results.xml  # fills the Tests tab of the pipeline
     expire_in: 7 days
+
+# Sends the report by Gmail. MAIL_USERNAME, MAIL_PASSWORD (Gmail app password) and
+# REPORT_TO_EMAIL come from Settings > CI/CD > Variables.
+send-email:
+  stage: report
+  image: node:24
+  needs: ["playwright-tests", "merge-report"]
+  when: always              # send it even when a test fails
+  allow_failure: true       # a mail problem must not make the pipeline red
+  timeout: 5 minutes
+  variables:
+    test_env: $[[ inputs.test_env ]]
+    test_tag: "$[[ inputs.test_tag ]]"
+  script:
+    - |
+      for name in MAIL_USERNAME MAIL_PASSWORD REPORT_TO_EMAIL; do
+        if [ -z "${!name}" ]; then echo "$name is missing in Settings > CI/CD > Variables"; exit 1; fi
+      done
+
+      # PASSED only when all 4 test jobs were successful (same number as "parallel" above)
+      passed=$(grep -lx success shard-status/*.txt | wc -l) || true
+      if [ "$passed" -eq 4 ]; then export TEST_JOB_RESULT=success; else export TEST_JOB_RESULT=failure; fi
+
+      if [ -f test-results/report-job-id.txt ]; then
+        export REPORT_ARTIFACT_URL="$CI_PROJECT_URL/-/jobs/$(cat test-results/report-job-id.txt)/artifacts/download"
+      fi
+
+      # Writes test-results/email.html, and "overall=PASSED" or "overall=FAILED" to email-result.env
+      mkdir -p test-results
+      GITHUB_OUTPUT=email-result.env node CI-PipelineScripts/1-Report_mail.js
+      . ./email-result.env
+
+      {
+        echo "From: Playwright CI <$MAIL_USERNAME>"
+        echo "To: $REPORT_TO_EMAIL"
+        echo "Subject: [$overall] GitLab: Playwright $test_tag results - $test_env - pipeline $CI_PIPELINE_ID"
+        echo "MIME-Version: 1.0"
+        echo "Content-Type: text/html; charset=UTF-8"
+        echo "Content-Transfer-Encoding: base64"
+        echo
+        base64 test-results/email.html
+      } > email.txt
+
+      recipients=()
+      for address in ${REPORT_TO_EMAIL//,/ }; do recipients+=(--mail-rcpt "$address"); done
+      curl --silent --show-error --crlf --url smtps://smtp.gmail.com:465 \
+        --user "$MAIL_USERNAME:$MAIL_PASSWORD" \
+        --mail-from "$MAIL_USERNAME" "${recipients[@]}" --upload-file email.txt
+      echo "Email sent. Result: $overall"

@@ -15,8 +15,8 @@ These notes grow as we finish each step.
 | 3 | Create the project | Done |
 | 4 | Push the code | Done |
 | 5 | First small `.gitlab-ci.yml` (code checks only) | Done: green on my PC runner |
-| 6 | Tests, environments and passwords | **Now** |
-| 7 | Report, Xray, Jira comment and email | Not started |
+| 6 | Tests, environments and passwords | Done for `qaGe2` |
+| 7 | Report, Xray, Jira comment and email | **Now** (HTML report done) |
 | 8 | Rules: merge request, nightly, prod block | Not started |
 | 9 | Interview questions | Added at each step |
 
@@ -409,7 +409,7 @@ To only take a break, do not uninstall. Use `docker stop gitlab-runner`.
 | 6A | Add the login values in GitLab | Done |
 | 6B | One test job for `qaGe2`, smoke tests only | Done: green on my PC runner |
 | 6C | Choose the environment and the tag | Done for `qaGe2` |
-| 6D | Split the tests into 4 jobs | **Now** |
+| 6D | Split the tests into 4 jobs | Done |
 
 ### 6A: Login values
 
@@ -537,11 +537,52 @@ flowchart LR
 | `merge-reports` | Joins the 4 raw results |
 | `reports: junit` | Shows the results in the **Tests** tab of the pipeline |
 
-The report is now in the **merge-report** job, not in the test jobs.
+The report is now in the **merge-report** job, not in the test jobs. Its artifacts have two folders:
 
-**Is it faster?** Not on my PC, because it runs one job at a time. On GitLab's machines the 4 jobs can run together.
+| Folder | What is inside | For |
+|---|---|---|
+| `playwright-report` | `index.html` | People: open it in the browser |
+| `test-results` | `report.json`, `junit-results.xml` | Tools: the Tests tab, Xray, email |
+
+**Result (2026-12-31):** all 6 jobs passed on `my-pc`, and the Tests tab shows 9 tests.
+
+**Why do the 4 jobs run one by one?** `parallel: 4` only makes 4 jobs. The runner decides how many run together. Its setting `concurrent` is **1** by default, so my PC takes one job at a time.
+
+**Decision (2026-12-31):** keep it at 1, so the laptop is not under too much load. When GitLab verifies the account, the 4 jobs can run together on GitLab's machines. `.gitlab-ci.yml` does not change for this.
 
 **Different from GitHub for now:** GitHub tries again, up to 3 times, when the login setup fails because the site is slow. We can add this in Step 8.
+
+---
+
+## Step 7: Email, Xray and Jira comment
+
+| Part | What we do | Status |
+|---|---|---|
+| 7A | Send the report by email | **Now** |
+| 7B | Upload to Xray and comment in Jira | Not started |
+
+### 7A: Email
+
+The job `send-email` runs last. It uses the same script as GitHub (`1-Report_mail.js`) and sends the email through Gmail.
+
+**Add these in Settings → CI/CD → Variables** (Masked, and **untick** Protect variable):
+
+| Key | Value |
+|---|---|
+| `MAIL_USERNAME` | The Gmail address that sends |
+| `MAIL_PASSWORD` | The Gmail **app password**, 16 letters without spaces. Not the normal password |
+| `REPORT_TO_EMAIL` | Who gets the report. For more people, use a comma without a space |
+
+| Part | Meaning |
+|---|---|
+| `after_script` in the test jobs | Saves `success` or `failed` for each of the 4 jobs |
+| `needs` | Wait for the tests and the report |
+| `when: always` | Send it even when a test fails |
+| `allow_failure: true` | A mail problem shows a warning, not a red pipeline |
+
+**Why save the result of each job?** A job can break before its tests run. Then no test is marked as failed, and the email could wrongly say PASSED. The email says PASSED only when all 4 jobs were successful.
+
+**Which pipeline sent it?** The email and the Jira comment now show `Pipeline: GitHub Actions` or `Pipeline: GitLab CI/CD`. The scripts check `GITLAB_CI`, which GitLab sets in every job.
 
 ---
 
@@ -605,6 +646,15 @@ GitLab manages shared runners. A company uses its own to reach internal sites, c
 
 **11. How do you run tests in parallel in GitLab?**
 With `parallel: 4`. GitLab makes 4 copies of the job, and `--shard=$CI_NODE_INDEX/$CI_NODE_TOTAL` gives each one a different part of the tests. A last job joins the reports.
+
+**12. You set `parallel: 4`, but the jobs run one by one. Why?**
+There are not enough free runners, or the runner's `concurrent` value is too low.
+
+**13. How do you run a job even when an earlier job fails?**
+With `when: always`. We use it for the report and the email.
+
+**14. What does `allow_failure: true` do?**
+If that job fails, the pipeline is still successful, with a warning. It is for jobs that are helpful but not critical, like the email.
 
 ---
 
