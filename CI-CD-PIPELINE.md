@@ -8,11 +8,11 @@ How `.github/workflows/playwright.yml` decides where and what to test. If this p
 
 ```mermaid
 flowchart TB
-    subgraph START[How a run starts]
+    subgraph START[Three ways to start, then the same steps]
         direction LR
-        T1["You: Run workflow<br/>environment, tag, story key"]
-        T2["Pull request to main<br/>one env label"]
-        T3["Every night, once on main<br/>qaGe2, all tests"]
+        T1["Manual: Run workflow<br/>you choose environment, tag"]
+        T2["Pull request to main<br/>one env label, smoke by default"]
+        T3["Nightly, once on main<br/>fixed: qaGe2, all tests"]
         T1 ~~~ T2 ~~~ T3
     end
 
@@ -30,8 +30,8 @@ flowchart TB
 
     REPORT --> GATE{"4. test-gate<br/>All green?"}
     CODE --> GATE
-    GATE -- yes --> OK(["Merge is allowed"])
-    GATE -- no --> NO(["Merge is blocked"])
+    GATE -- yes --> OK(["Run passed<br/>Pull request: merge is allowed"])
+    GATE -- no --> NO(["Run failed<br/>Pull request: merge is blocked"])
 
     classDef run fill:#EEEDFE,stroke:#534AB7,color:#26215C
     classDef check fill:#E1F5EE,stroke:#0F6E56,color:#04342C

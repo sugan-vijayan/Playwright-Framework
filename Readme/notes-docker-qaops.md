@@ -40,13 +40,44 @@ flowchart LR
 
 **Where it fits with CI (GitHub Actions):**
 
+Manual, pull request and nightly runs all follow the same steps. Only the start is different. More details: [CI-CD-PIPELINE.md](../CI-CD-PIPELINE.md).
+
 ```mermaid
-flowchart LR
-    P[Pull request to main] --> L[Label env:qaGe2 and tag:@smoke]
-    L --> GA[GitHub Actions runs 4 shards<br/>npm ci + npm run env:&lt;name&gt;]
-    GA --> M[Merge blob reports]
-    M --> X[Xray upload, Jira comment, email]
-    GA -. same test code .- LOCAL[Local Docker run]
+flowchart TB
+    subgraph START[Three ways to start, then the same steps]
+        direction LR
+        T1["Manual: Run workflow<br/>you choose environment, tag"]
+        T2["Pull request to main<br/>one env label, smoke by default"]
+        T3["Nightly, once on main<br/>fixed: qaGe2, all tests"]
+        T1 ~~~ T2 ~~~ T3
+    end
+
+    START --> ENV["1. resolve-env<br/>Environment, tag?<br/>Is prod confirmed?"]
+    START --> CODE["Code checks<br/>Types, lint,<br/>script unit tests"]
+
+    ENV -- not allowed --> STOP["Stopped before any test"]
+    ENV -- allowed --> TESTS["2. Tests on 4 machines<br/>for example npm run env:qaGe2,<br/>filtered by the tag"]
+
+    TESTS -. same test code .- LOCAL["Local Docker run"]
+    TESTS --> REPORT
+    subgraph REPORT[3. One report for everyone]
+        direction LR
+        M["Merge the<br/>4 reports"] --> X["Send results<br/>to Xray"] --> J["Comment on the<br/>Test Execution"] --> K["Save the report<br/>for 7 days"] --> E["Send<br/>the email"]
+    end
+
+    REPORT --> GATE{"4. test-gate<br/>All green?"}
+    CODE --> GATE
+    GATE -- yes --> OK(["Run passed<br/>Pull request: merge is allowed"])
+    GATE -- no --> NO(["Run failed<br/>Pull request: merge is blocked"])
+
+    classDef run fill:#EEEDFE,stroke:#534AB7,color:#26215C
+    classDef check fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+    classDef plain fill:#EFEFEF,stroke:#5E5E5E,color:#2C2C2C
+    classDef box fill:none,stroke:#878787
+    class TESTS,M,X,J,K,E run
+    class ENV,CODE,GATE check
+    class T1,T2,T3,STOP,OK,NO,LOCAL plain
+    class START,REPORT box
 ```
 
 **Who does what:**

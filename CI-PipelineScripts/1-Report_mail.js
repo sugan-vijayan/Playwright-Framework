@@ -88,7 +88,7 @@ function getIncompleteNotice(cases, testJobResult = process.env.TEST_JOB_RESULT)
     : '';
 }
 
-function buildEmailHtml({ cases, environment, testType = 'all', runUrl, artifactUrl, organisation = 'Plawright E2E Framework : Sugan' }) {
+function buildEmailHtml({ cases, environment, testType = 'all', runUrl, artifactUrl, organisation = 'Playwright E2E Framework : Sugan' }) {
   const count = (status) => cases.filter((test) => test.status === status).length;
   const overall = getOverallStatus(cases);
   const notice = getIncompleteNotice(cases);
@@ -142,7 +142,7 @@ async function writeEmailReport() {
     cases,
     environment: process.env.test_env || 'unknown',
     testType: process.env.test_tag || 'all',
-    organisation: process.env.ORG_NAME || 'Plawright E2E Framework : Sugan',
+    organisation: process.env.ORG_NAME || 'Playwright E2E Framework : Sugan',
     runUrl: process.env.GITHUB_RUN_URL,
     artifactUrl: process.env.REPORT_ARTIFACT_URL,
   });
