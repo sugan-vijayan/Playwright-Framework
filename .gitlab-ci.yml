@@ -7,7 +7,7 @@ spec:
     test_env:
       description: "Environment to test"
       default: "qaGe2"
-      options: ["qaGe1", "qaGe2", "staging"]  # prod is left out on purpose for now
+      options: ["qaGe1", "qaGe2", "staging", "prod"]  # prod also needs confirm_prod
     test_tag:
       description: "Which tests to run"
       default: "@smoke"
@@ -15,22 +15,96 @@ spec:
     story_key:
       description: "Jira story key for the Xray upload, for example <STORY_KEY> (optional)"
       default: ""
+    confirm_prod:
+      description: "Production only - type yes to confirm an approved prod run"
+      default: ""
 ---
 
+# The choice made at the start. A merge request replaces test_env with its label (see below).
+variables:
+  test_env: "$[[ inputs.test_env ]]"
+  test_tag: "$[[ inputs.test_tag ]]"
+  confirm_prod: "$[[ inputs.confirm_prod ]]"
+
 # When a pipeline may start:
+#   by hand        Build > Pipelines > New pipeline (prod also needs confirm_prod = yes)
+#   nightly        the time is set in Build > Pipeline schedules
+#   merge request  to main, with exactly one label: env:qaGe1, env:qaGe2 or env:staging.
+#                  Optional label tag:all, tag:@smoke, tag:@regression or tag:@sanity (default @smoke).
+#                  With wrong labels test_env is "none": resolve-env fails and no test runs.
 workflow:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "web"       # by hand: Build > Pipelines > New pipeline
-    - if: $CI_PIPELINE_SOURCE == "schedule"  # nightly: the time is set in Build > Pipeline schedules
+    # prod without the confirmation, or not started by hand: no test runs
+    - if: $test_env == "prod" && ($CI_PIPELINE_SOURCE != "web" || $confirm_prod != "yes")
+      variables:
+        test_env: "none"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    # more than one env:* label
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)env:.*,env:/
+      variables:
+        test_env: "none"
+    # a tag:* label that does not exist
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)tag:/ && $CI_MERGE_REQUEST_LABELS !~ /(^|,)tag:(all|@smoke|@regression|@sanity)(,|$)/
+      variables:
+        test_env: "none"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)env:qaGe1(,|$)/
+      variables:
+        test_env: "qaGe1"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)env:qaGe2(,|$)/
+      variables:
+        test_env: "qaGe2"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)env:staging(,|$)/
+      variables:
+        test_env: "staging"
+    # no env:* label, or an unknown one
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"
+      variables:
+        test_env: "none"
 
 stages:
   - check
   - test
   - report
 
+# Same work as the "resolve-env" job in GitHub: checks the merge request labels and
+# gives the tag to the jobs below.
+resolve-env:
+  stage: check
+  interruptible: true
+  image: node:24
+  timeout: 5 minutes
+  variables:
+    GIT_STRATEGY: none      # this job does not need the code
+  script:
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        labels="$(echo "$CI_MERGE_REQUEST_LABELS" | tr ',' '\n')"
+        count="$(echo "$labels" | grep -c '^env:' || true)"
+        if [ "$count" -eq 0 ]; then
+          echo "ERROR: add exactly one label to this merge request: env:qaGe1, env:qaGe2 or env:staging."; exit 1
+        fi
+        if [ "$count" -gt 1 ]; then
+          echo "ERROR: this merge request has $count env:* labels. Keep exactly one."; exit 1
+        fi
+        if [ "$test_env" = "none" ]; then
+          echo "ERROR: unknown label. Allowed: env:qaGe1, env:qaGe2, env:staging, tag:all, tag:@smoke, tag:@regression, tag:@sanity."; exit 1
+        fi
+        test_tag="$(echo "$labels" | grep -E '^tag:(all|@smoke|@regression|@sanity)$' | head -n1 | sed 's/^tag://' || true)"
+        test_tag="${test_tag:-@smoke}"
+      elif [ "$test_env" = "none" ]; then
+        echo "ERROR: production run blocked. Prod runs only from New pipeline with confirm_prod set to yes."; exit 1
+      fi
+      echo "Testing environment: $test_env (tag: $test_tag)"
+      echo "test_tag=$test_tag" > resolved.env
+  artifacts:
+    reports:
+      dotenv: resolved.env
+
 # Same work as the "Code checks" job in GitHub. No Playwright tests, no passwords.
 code-checks:
   stage: check
+  interruptible: true       # a new push to the merge request stops the older run
   image: node:24            # same Node version as .nvmrc
   timeout: 10 minutes
   script:
@@ -44,15 +118,17 @@ code-checks:
 # The login values come from Settings > CI/CD > Variables, never from this file.
 playwright-tests:
   stage: test
+  interruptible: true       # a new push to the merge request stops the older run
   image: mcr.microsoft.com/playwright:v1.66.0-noble  # same version as in package.json
-  needs: []                 # like GitHub: failed code checks do not stop the tests
+  needs: ["resolve-env"]    # like GitHub: failed code checks do not stop the tests
+  rules:
+    - if: $test_env == "none"  # wrong merge request labels
+      when: never
+    - when: on_success
   parallel: 4
   timeout: 30 minutes
   environment:
-    name: $[[ inputs.test_env ]]
-  variables:
-    test_env: $[[ inputs.test_env ]]
-    test_tag: "$[[ inputs.test_tag ]]"
+    name: $test_env
   script:
     - npm ci
     # "all" means no tag filter. The redact reporter must stay first: it masks passwords.
@@ -61,7 +137,29 @@ playwright-tests:
       if [ "$test_tag" != "all" ]; then
         grep_arg="--grep=$test_tag"
       fi
-      npm run "env:$test_env" -- --shard="$CI_NODE_INDEX/$CI_NODE_TOTAL" --reporter=./Utlity-Helpers/redact-secrets-reporter.ts,list,blob $grep_arg
+      # prod only gets this far when it was started by hand and confirmed
+      if [ "$test_env" = "prod" ] && [ "$CI_PIPELINE_SOURCE" = "web" ] && [ "$confirm_prod" = "yes" ]; then
+        export ALLOW_PROD=yes
+      fi
+      # Same as GitHub: if the login setup fails (no test ran), try again, 3 times in total.
+      # A real test failure is not repeated here.
+      set -o pipefail
+      attempt=1
+      while true; do
+        status=0
+        npm run "env:$test_env" -- --shard="$CI_NODE_INDEX/$CI_NODE_TOTAL" --reporter=./Utlity-Helpers/redact-secrets-reporter.ts,list,blob $grep_arg 2>&1 | tee /tmp/shard-run.log || status=$?
+        if [ "$status" -eq 0 ]; then
+          break
+        fi
+        if [ "$attempt" -lt 3 ] && grep -q "Global setup failed" /tmp/shard-run.log; then
+          echo "WARNING: login setup failed (attempt $attempt of 3). Trying again in 20 seconds."
+          attempt=$((attempt + 1))
+          sleep 20
+          continue
+        fi
+        echo "ERROR: Playwright failed on $test_env (attempt $attempt of 3). See the lines above."
+        exit "$status"
+      done
   # Saves the result of this job, so send-email knows when a job broke before its tests ran.
   after_script:
     - mkdir -p shard-status
@@ -78,7 +176,10 @@ merge-report:
   stage: report
   image: mcr.microsoft.com/playwright:v1.66.0-noble
   needs: ["playwright-tests"]
-  when: always              # make the report even when a test fails
+  rules:
+    - if: $test_env == "none"  # wrong merge request labels
+      when: never
+    - when: always              # make the report even when a test fails
   timeout: 10 minutes
   variables:
     PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/report.json
@@ -102,13 +203,13 @@ merge-report:
 send-email:
   stage: report
   image: node:24
-  needs: ["playwright-tests", "merge-report"]
-  when: always              # send it even when a test fails
+  needs: ["resolve-env", "playwright-tests", "merge-report"]
+  rules:
+    - if: $test_env == "none"  # wrong merge request labels
+      when: never
+    - when: always              # send it even when a test fails
   allow_failure: true       # a mail problem must not make the pipeline red
   timeout: 5 minutes
-  variables:
-    test_env: $[[ inputs.test_env ]]
-    test_tag: "$[[ inputs.test_tag ]]"
   script:
     - |
       for name in MAIL_USERNAME MAIL_PASSWORD REPORT_TO_EMAIL; do
@@ -146,18 +247,20 @@ send-email:
         --mail-from "$MAIL_USERNAME" "${recipients[@]}" --upload-file email.txt
       echo "Email sent. Result: $overall"
 
-# Uploads the results to Xray and adds a comment in Jira. This writes to the real Jira,
-# so it waits for a click on the play button. Without a click, the pipeline is still green.
+# Uploads the results to Xray and adds a comment in Jira, in every run, like GitHub.
+# This writes to the real Jira.
 # The XRAY_CLIENT_* and JIRA_* values come from Settings > CI/CD > Variables.
 upload-to-xray:
   stage: report
   image: node:24
-  needs: ["merge-report"]   # ready even when a test failed, so failed results can go to Xray too
-  when: manual              # this line makes the play button
+  needs: ["resolve-env", "merge-report"]
+  rules:
+    - if: $test_env == "none"  # wrong merge request labels
+      when: never
+    - when: always              # upload even when a test fails, so Xray shows the failure too
+  allow_failure: true       # an Xray or Jira problem shows a warning, not a red pipeline
   timeout: 5 minutes
   variables:
-    test_env: $[[ inputs.test_env ]]
-    test_tag: "$[[ inputs.test_tag ]]"
     XRAY_PROJECT_KEY: "PTR"
     XRAY_TEST_EXECUTION_KEY: "PTR-5"
     XRAY_STORY_KEY: "$[[ inputs.story_key ]]"
