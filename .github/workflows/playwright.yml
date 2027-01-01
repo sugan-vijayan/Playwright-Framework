@@ -80,6 +80,10 @@ jobs:
             selected="$INPUT_ENV"
             selected_tag="$INPUT_TAG"
           elif [ "$EVENT_NAME" = "schedule" ]; then
+            # To change the nightly environment (for example for the next release):
+            #   1. Write qaGe1, qaGe2 or staging below, then merge to main (the nightly uses only main).
+            #   2. Its login secrets must exist, for example STAGING_LOGIN_ADMIN_USERNAME and _PASSWORD.
+            #   3. Check which spec files "env:<name>" runs in package.json.
             selected="qaGe2"
             selected_tag="all"
           elif [ "$EVENT_NAME" = "pull_request" ]; then

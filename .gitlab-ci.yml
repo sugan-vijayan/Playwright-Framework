@@ -28,7 +28,11 @@ variables:
 
 # When a pipeline may start:
 #   by hand        Build > Pipelines > New pipeline (prod also needs confirm_prod = yes)
-#   nightly        the time is set in Build > Pipeline schedules
+#   nightly        the time is set in Build > Pipeline schedules.
+#                  To change its environment, edit the schedule there: Inputs > test_env. No change here.
+#                  Its login variables must exist in Settings > CI/CD > Variables, for example
+#                  STAGING_LOGIN_ADMIN_USERNAME and _PASSWORD. Also check which spec files
+#                  "env:<name>" runs in package.json.
 #   merge request  to main, with exactly one label: env:qaGe1, env:qaGe2 or env:staging.
 #                  Optional label tag:all, tag:@smoke, tag:@regression or tag:@sanity (default @smoke).
 #                  With wrong labels test_env is "none": resolve-env fails and no test runs.
