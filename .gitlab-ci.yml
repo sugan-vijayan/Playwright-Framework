@@ -141,7 +141,25 @@ playwright-tests:
       if [ "$test_env" = "prod" ] && [ "$CI_PIPELINE_SOURCE" = "web" ] && [ "$confirm_prod" = "yes" ]; then
         export ALLOW_PROD=yes
       fi
-      npm run "env:$test_env" -- --shard="$CI_NODE_INDEX/$CI_NODE_TOTAL" --reporter=./Utlity-Helpers/redact-secrets-reporter.ts,list,blob $grep_arg
+      # Same as GitHub: if the login setup fails (no test ran), try again, 3 times in total.
+      # A real test failure is not repeated here.
+      set -o pipefail
+      attempt=1
+      while true; do
+        status=0
+        npm run "env:$test_env" -- --shard="$CI_NODE_INDEX/$CI_NODE_TOTAL" --reporter=./Utlity-Helpers/redact-secrets-reporter.ts,list,blob $grep_arg 2>&1 | tee /tmp/shard-run.log || status=$?
+        if [ "$status" -eq 0 ]; then
+          break
+        fi
+        if [ "$attempt" -lt 3 ] && grep -q "Global setup failed" /tmp/shard-run.log; then
+          echo "WARNING: login setup failed (attempt $attempt of 3). Trying again in 20 seconds."
+          attempt=$((attempt + 1))
+          sleep 20
+          continue
+        fi
+        echo "ERROR: Playwright failed on $test_env (attempt $attempt of 3). See the lines above."
+        exit "$status"
+      done
   # Saves the result of this job, so send-email knows when a job broke before its tests ran.
   after_script:
     - mkdir -p shard-status

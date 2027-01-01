@@ -544,8 +544,8 @@ The job `upload-to-xray` runs by itself in **every** run, like GitHub. It upload
 |---|---|---|
 | 8A | Nightly run at 9:00 PM IST | Done: the first GitLab run started by itself and passed |
 | 8B | Merge request: smoke tests, merge only when green | Done: the first MR passed and was merged |
-| 8C | Prod only with a clear confirmation | Lines added. Next: try the blocked case on GitLab |
-| 8D | Try again when the login setup fails | Not started |
+| 8C | Prod only with a clear confirmation | Done: a `prod` run without `yes` was blocked on GitLab |
+| 8D | Try again when the login setup fails | Lines added. Next: one normal run on GitLab |
 
 ### 8A: Nightly run
 
@@ -620,6 +620,26 @@ Same rule as GitHub: `prod` runs only when a person starts it by hand **and** ty
 2. `playwright-tests` sets `ALLOW_PROD=yes` only after it checks again. Without it, the framework itself (`load-environment.ts`) refuses `prod`.
 
 **Before the first real prod run:** add `PROD_LOGIN_ADMIN_USERNAME` and `PROD_LOGIN_ADMIN_PASSWORD` in **Settings → CI/CD → Variables**, with the environment scope `prod`, so other runs cannot read them.
+
+**Result (2027-01-01):** `prod` with an empty `confirm_prod` made only 2 jobs instead of 9. `resolve-env` failed with "production run blocked", and no test ran.
+
+### 8D: Try again when the login setup fails
+
+Before the tests, `global-setup.ts` logs in once. If the site is slow or down at that moment, the run fails before any test starts. So the job waits 20 seconds and tries again, **3 times in total**, same as GitHub.
+
+| What happens | Runs | Result |
+|---|---|---|
+| Login setup fails once, then passes | 2 | Green |
+| Login setup fails 3 times | 3 | Red |
+| A real test fails | 1 | Red. Not repeated here, so a real bug is not hidden |
+
+| Part in the file | Meaning |
+|---|---|
+| `tee /tmp/shard-run.log` | Shows the log and also saves a copy |
+| `set -o pipefail` | Keeps the failed result. Without it, `tee` would make a failed run look passed |
+| `grep -q "Global setup failed"` | Looks for our framework's login setup message in the copy |
+
+**Why not GitLab's own `retry: 2`?** It starts the full job again for any failure, also for real test failures. We want to repeat only the login setup problem.
 
 ---
 
