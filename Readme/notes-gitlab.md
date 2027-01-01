@@ -601,6 +601,13 @@ With no `env:*` label, two of them, or an unknown label, the job `resolve-env` f
 | `artifacts: reports: dotenv` | How one job gives a value to the next jobs |
 | `interruptible: true` | A new push to the MR stops the older run |
 
+**Only `main` is protected.** In GitHub, branch protection is set for one branch. In GitLab, "Pipelines must succeed" applies to **every** merge request in the project. An MR to `Branch-Sugan` had no pipeline, so GitLab blocked it. The fix in the file:
+
+| MR to | Label | Jobs | Can a failure stop the merge? |
+|---|---|---|---|
+| `main` | Needed | All 9 | Yes |
+| Any other branch | Not needed | Only `code-checks` | No, it shows only a warning (`allow_failure: true`) |
+
 ### 8C: Prod only with a confirmation
 
 Same rule as GitHub: `prod` runs only when a person starts it by hand **and** types `yes`.
