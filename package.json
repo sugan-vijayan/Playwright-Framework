@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test:scripts": "npm run test:jira-coverage && npm run test:xray-upload && npm run test:xray-create",
+    "test:scripts": "npm run test:jira-story && npm run test:jira-coverage && npm run test:xray-upload && npm run test:xray-create",
     "check": "npm run typecheck && npm run lint && npm run test:scripts",
     "env:qaGe1": "cross-env test_env=qaGe1 npx playwright test 01Loginpage.spec.ts",
     "env:qaGe2": "cross-env test_env=qaGe2 npx playwright test 01Loginpage.spec.ts PTR-30-my-leave.spec.ts",
@@ -24,6 +24,7 @@
     "multiuser:prod": "cross-env test_env=prod node Utlity-Helpers/run-multiuser-scenario.js",
     "jira:story": "node .ai-agents/workflow/jira-fetcher.js",
     "jira:coverage": "node .ai-agents/workflow/jira-coverage-fetcher.js",
+    "test:jira-story": "node --test .ai-agents/workflow/jira-fetcher.test.js",
     "test:jira-coverage": "node --test .ai-agents/workflow/jira-coverage-fetcher.test.js",
     "test:xray-upload": "node --test CI-PipelineScripts/3-Upload_xray.test.js",
     "xray:create-dry-run": "node CI-PipelineScripts/4-create-xray-tests.js",

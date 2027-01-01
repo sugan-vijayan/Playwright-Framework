@@ -498,6 +498,7 @@ function writeReport(reportFile, storyKey, projectKey, entries) {
 }
 
 async function main() {
+  loadLocalEnvironment(); // first, so keys set only in .env.local are also read below
   const args = process.argv.slice(2).filter((value) => !value.startsWith("--"));
   // --publish = create + read back from Jira + rename spec titles + comment on the story.
   const publish = process.argv.includes("--publish");
@@ -512,8 +513,6 @@ async function main() {
   const storyKey = validateIssueKey(rawStoryKey);
   const projectKey =
     process.env.XRAY_PROJECT_KEY || storyKey.split("-")[0];
-
-  loadLocalEnvironment();
 
   const planFile =
     process.env.XRAY_PLAN_FILE ||
