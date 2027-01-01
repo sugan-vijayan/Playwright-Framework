@@ -17,7 +17,7 @@ These notes grow as we finish each step.
 | 5 | First small `.gitlab-ci.yml` (code checks only) | Done |
 | 6 | Tests, environments and passwords | Done for `qaGe2` |
 | 7 | Report, Xray, Jira comment and email | Done |
-| 8 | Rules: merge request, nightly, prod block | **Now** |
+| 8 | Rules: nightly, merge request, prod block, retry | Done |
 | 9 | Interview questions | Added at each step |
 
 ---
@@ -545,7 +545,7 @@ The job `upload-to-xray` runs by itself in **every** run, like GitHub. It upload
 | 8A | Nightly run at 9:00 PM IST | Done: the first GitLab run started by itself and passed |
 | 8B | Merge request: smoke tests, merge only when green | Done: the first MR passed and was merged |
 | 8C | Prod only with a clear confirmation | Done: a `prod` run without `yes` was blocked on GitLab |
-| 8D | Try again when the login setup fails | Lines added. Next: one normal run on GitLab |
+| 8D | Try again when the login setup fails | Done: a normal run still passes. The retry itself was tested offline only |
 
 ### 8A: Nightly run
 
