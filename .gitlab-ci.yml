@@ -32,6 +32,8 @@ variables:
 #   merge request  to main, with exactly one label: env:qaGe1, env:qaGe2 or env:staging.
 #                  Optional label tag:all, tag:@smoke, tag:@regression or tag:@sanity (default @smoke).
 #                  With wrong labels test_env is "none": resolve-env fails and no test runs.
+#   merge request  to any other branch: no label and no tests. Only code-checks runs, and it
+#                  never blocks the merge. Only main is protected, like in GitHub.
 workflow:
   rules:
     # prod without the confirmation, or not started by hand: no test runs
@@ -61,6 +63,10 @@ workflow:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"
       variables:
         test_env: "none"
+    # any other target branch
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME != "main"
+      variables:
+        test_env: "none"
 
 stages:
   - check
@@ -74,6 +80,10 @@ resolve-env:
   interruptible: true
   image: node:24
   timeout: 5 minutes
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME != "main"
+      when: never           # no label needed
+    - when: on_success
   variables:
     GIT_STRATEGY: none      # this job does not need the code
   script:
@@ -107,6 +117,10 @@ code-checks:
   interruptible: true       # a new push to the merge request stops the older run
   image: node:24            # same Node version as .nvmrc
   timeout: 10 minutes
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME != "main"
+      allow_failure: true   # only a warning, the merge is not blocked
+    - when: on_success
   script:
     - npm ci
     - npm run typecheck     # wrong names, types or imports

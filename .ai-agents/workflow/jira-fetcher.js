@@ -33,7 +33,7 @@ async function fetchJiraStory(storyKey) {
   return new Promise((resolve, reject) => {
     const options = {
       hostname: new URL(baseUrl).hostname,
-      path: `/rest/api/2/issue/${storyKey}`,
+      path: `/rest/api/2/issue/${storyKey}?expand=names`, // names = the display name of each field
       method: 'GET',
       headers: {
         'Authorization': `Basic ${auth}`,
@@ -85,24 +85,7 @@ function formatJiraStory(data) {
   const summary = fields.summary || 'No summary';
   const description = fields.description?.content?.[0]?.content?.[0]?.text || fields.description || 'No description';
 
-  // Try to find acceptance criteria in custom fields or description
-  let acceptanceCriteria = 'Not specified';
-
-  // Check common custom field names for acceptance criteria
-  const customFields = Object.keys(fields).filter(key =>
-    key.toLowerCase().includes('acceptance') ||
-    key.toLowerCase().includes('criteria') ||
-    key.toLowerCase().includes('ac')
-  );
-
-  if (customFields.length > 0) {
-    const acField = fields[customFields[0]];
-    if (typeof acField === 'string') {
-      acceptanceCriteria = acField;
-    } else if (acField?.content) {
-      acceptanceCriteria = extractTextFromContent(acField.content);
-    }
-  }
+  const acceptanceCriteria = findAcceptanceCriteria(fields, data.names);
 
   // Format the output
   return `
@@ -123,6 +106,21 @@ Status: ${fields.status?.name || 'Unknown'}
 Assignee: ${fields.assignee?.displayName || 'Unassigned'}
 Priority: ${fields.priority?.name || 'Unknown'}
   `.trim();
+}
+
+/**
+ * Finds the acceptance criteria field by its display name in Jira ("Acceptance Criteria" or "AC").
+ * The field key does not help, because Jira names custom fields like customfield_10050.
+ */
+function findAcceptanceCriteria(fields, names = {}) {
+  for (const [key, name] of Object.entries(names)) {
+    if (!/acceptance\s*criteri|^ac$/i.test(String(name).trim())) continue;
+
+    const value = fields[key];
+    const text = typeof value === 'string' ? value.trim() : value?.content ? extractTextFromContent(value.content) : '';
+    if (text) return text;
+  }
+  return 'Not specified';
 }
 
 /**
@@ -176,7 +174,7 @@ if (require.main === module) {
   });
 }
 
-module.exports = { fetchJiraStory };
+module.exports = { fetchJiraStory, formatJiraStory };
 
 /*
  * ====================================================================
