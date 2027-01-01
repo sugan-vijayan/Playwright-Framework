@@ -475,7 +475,7 @@ The report is now in the **merge-report** job, not in the test jobs. Its artifac
 
 **Update (2027-01-01):** GitLab Support removed the verification block, so we turned the instance runners on. The 4 jobs now run **together** on GitLab's machines. All 9 jobs passed in 3 minutes 54 seconds and used 6.83 compute minutes.
 
-**Different from GitHub for now:** GitHub tries again, up to 3 times, when the login setup fails because the site is slow. We can add this in Step 8.
+**Login setup retry:** added later in Step 8D, same as GitHub.
 
 ---
 
@@ -565,7 +565,7 @@ The file only allows scheduled runs, with `$CI_PIPELINE_SOURCE == "schedule"`.
 | Description | `Nightly qaGe2` |
 | Interval pattern | Custom: `0 21 * * *` |
 | Cron timezone | Kolkata (UTC+5:30) |
-| Target branch | The working branch, until `main` has `.gitlab-ci.yml` |
+| Target branch | `main` |
 | Inputs | `test_env` = `qaGe2`, `test_tag` = `all` |
 
 GitLab's machines run it, so the PC and Docker can be off. (With my PC as the runner, both must be on, or the jobs wait as **Pending**.)
