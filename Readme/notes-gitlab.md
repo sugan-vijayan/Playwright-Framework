@@ -14,7 +14,7 @@ These notes grow as we finish each step.
 | 2 | Create the GitLab account | Done |
 | 3 | Create the project | Done |
 | 4 | Push the code | Done |
-| 5 | First small `.gitlab-ci.yml` (code checks only) | Done: green on my PC runner |
+| 5 | First small `.gitlab-ci.yml` (code checks only) | Done |
 | 6 | Tests, environments and passwords | Done for `qaGe2` |
 | 7 | Report, Xray, Jira comment and email | Done |
 | 8 | Rules: merge request, nightly, prod block | **Now** |
@@ -325,105 +325,6 @@ The new computer does not have our code either. **Checkout** means "bring the co
 
 ---
 
-## Use my PC as the runner
-
-We use this until GitLab verifies the account. The runner works inside Docker, so nothing is installed in Windows itself.
-
-**Safety:** only for a **private** project. Never write the runner token (`glrt-...`) in a file, a chat or a screenshot.
-
-### 1. Create the runner on GitLab
-
-Project → **Settings → CI/CD → Runners → New project runner** (or **Create project runner**).
-
-| Option | Value |
-|---|---|
-| Tags | Empty |
-| Run untagged jobs | Ticked (our jobs have no tag) |
-| Runner description | `my-pc` |
-| Protected | **Not** ticked, or it ignores our working branch |
-| Lock to current projects | Ticked |
-
-Click **Create runner** and keep the page open, because the token shows for a short time only.
-
-### 2. Connect the PC (one time only)
-
-Open Docker Desktop, then run this in the terminal:
-
-```powershell
-docker run --rm -it -v gitlab-runner-config:/etc/gitlab-runner gitlab/gitlab-runner:latest register --url https://gitlab.com --executor docker --docker-image node:24 --name my-pc
-```
-
-Paste the token when it asks for it. Press **Enter** for every other question.
-
-| Part | Meaning |
-|---|---|
-| `docker run` | Start a box |
-| `--rm` | Delete this box when the command ends |
-| `-it` | Let me type the answers |
-| `-v gitlab-runner-config:/etc/gitlab-runner` | Save the settings and token in a Docker volume, so they stay |
-| `gitlab/gitlab-runner:latest` | The image with the runner program |
-| `register` | Connect this PC to GitLab |
-| `--url` | Which GitLab |
-| `--executor docker` | Run every job in its own Docker box |
-| `--docker-image node:24` | The box to use when a job has no `image` line |
-| `--name my-pc` | The name of the runner |
-
-### 3. Start the runner
-
-```powershell
-docker run -d --name gitlab-runner --restart unless-stopped -v /var/run/docker.sock:/var/run/docker.sock -v gitlab-runner-config:/etc/gitlab-runner gitlab/gitlab-runner:latest
-```
-
-`-d` keeps it working in the background. `docker.sock` lets the runner create a box for each job.
-
-### 4. Check it
-
-- In **Settings → CI/CD → Runners**, `my-pc` must be green (online).
-- In the **Instance** tab, turn **off** "Turn on instance runners for this project". Then every job goes to `my-pc`, not to GitLab's blocked machines.
-
-### Daily use
-
-| I want to | Command |
-|---|---|
-| Stop the runner | `docker stop gitlab-runner` |
-| Start it again | `docker start gitlab-runner` |
-| See its log | `docker logs gitlab-runner` |
-
-It works only when the PC and Docker Desktop are on.
-
-**Do I need Docker all the time?** Only while a pipeline runs. The Docker Desktop window can be closed, but the engine must be running. If it is off, the job stays **Pending** and waits. The runner starts by itself when Docker starts.
-
-**Result (2026-12-31):** the first pipeline passed on `my-pc`. GitLab did not ask for verification, because the job did not use its machines.
-
-### Uninstall: when GitLab has verified the account
-
-1. On GitLab, open **Settings → CI/CD → Runners** and turn the instance runners **on** again.
-2. On the PC, stop and delete the runner box:
-
-```powershell
-docker rm -f gitlab-runner
-```
-
-3. Start a pipeline on GitLab. It must now run on GitLab's machine. If it does not, start again from "Start the runner" above.
-4. On GitLab, remove the `my-pc` runner. Its token then stops working.
-5. On the PC, delete the saved settings and token:
-
-```powershell
-docker volume rm gitlab-runner-config
-```
-
-6. Delete the runner image to free disk space:
-
-```powershell
-docker rmi gitlab/gitlab-runner:latest
-```
-
-`.gitlab-ci.yml` does **not** change. Docker Desktop stays, because the project also uses it for local test runs.
-
-To only take a break, do not uninstall. Use `docker stop gitlab-runner`.
-
----
-
 ## Step 6: Tests, environments and passwords
 
 | Part | What we do | Status |
@@ -533,7 +434,7 @@ The test job uses the choice like this:
 
 `qaGe1` and `staging` run only the login file. `qaGe2` also runs My Leave (PTR-30).
 
-`prod` is not in the list. We add it in Step 8 with a confirm check.
+`prod` is not in the list at this step. We add it in Step 8C with a confirm check.
 
 **Result (2026-12-31):** `qaGe2` with `@regression` passed on `my-pc`. `qaGe1` and `staging` are not tried yet, because their login values are not added.
 
@@ -570,7 +471,9 @@ The report is now in the **merge-report** job, not in the test jobs. Its artifac
 
 **Why do the 4 jobs run one by one?** `parallel: 4` only makes 4 jobs. The runner decides how many run together. Its setting `concurrent` is **1** by default, so my PC takes one job at a time.
 
-**Decision (2026-12-31):** keep it at 1, so the laptop is not under too much load. When GitLab verifies the account, the 4 jobs can run together on GitLab's machines. `.gitlab-ci.yml` does not change for this.
+**Decision (2026-12-31):** keep it at 1, so the laptop is not under too much load. `.gitlab-ci.yml` does not change for this.
+
+**Update (2027-01-01):** GitLab Support removed the verification block, so we turned the instance runners on. The 4 jobs now run **together** on GitLab's machines. All 9 jobs passed in 3 minutes 54 seconds and used 6.83 compute minutes.
 
 **Different from GitHub for now:** GitHub tries again, up to 3 times, when the login setup fails because the site is slow. We can add this in Step 8.
 
@@ -640,8 +543,8 @@ The job `upload-to-xray` runs by itself in **every** run, like GitHub. It upload
 | Part | What we do | Status |
 |---|---|---|
 | 8A | Nightly run at 9:00 PM IST | Done: the first GitLab run started by itself and passed |
-| 8B | Merge request: smoke tests, merge only when green | **Now** |
-| 8C | Prod only with a clear confirmation | Not started |
+| 8B | Merge request: smoke tests, merge only when green | Done: the first MR passed and was merged |
+| 8C | Prod only with a clear confirmation | Lines added. Next: try the blocked case on GitLab |
 | 8D | Try again when the login setup fails | Not started |
 
 ### 8A: Nightly run
@@ -665,7 +568,7 @@ The file only allows scheduled runs, with `$CI_PIPELINE_SOURCE == "schedule"`.
 | Target branch | The working branch, until `main` has `.gitlab-ci.yml` |
 | Inputs | `test_env` = `qaGe2`, `test_tag` = `all` |
 
-While my PC is the runner, the PC and Docker must be on at 9:00 PM. If not, the jobs wait as **Pending**.
+GitLab's machines run it, so the PC and Docker can be off. (With my PC as the runner, both must be on, or the jobs wait as **Pending**.)
 
 **How to read `0 21 * * *`:** minute 0, hour 21, every day, every month, every weekday.
 
@@ -698,6 +601,26 @@ With no `env:*` label, two of them, or an unknown label, the job `resolve-env` f
 | `artifacts: reports: dotenv` | How one job gives a value to the next jobs |
 | `interruptible: true` | A new push to the MR stops the older run |
 
+### 8C: Prod only with a confirmation
+
+Same rule as GitHub: `prod` runs only when a person starts it by hand **and** types `yes`.
+
+**To run prod (only after approval):** **Build → Pipelines → New pipeline** → `test_env` = `prod`, `confirm_prod` = `yes`.
+
+| Started by | `test_env` | `confirm_prod` | Result |
+|---|---|---|---|
+| By hand | `prod` | `yes` | Allowed |
+| By hand | `prod` | Empty, `no` or `YES` | Blocked |
+| Nightly | `prod` | Anything | Blocked |
+| Merge request | | | `env:prod` is not an allowed label |
+
+**Two locks:**
+
+1. `workflow: rules` changes `test_env` to `none`. Then `resolve-env` fails with "production run blocked", and no test runs.
+2. `playwright-tests` sets `ALLOW_PROD=yes` only after it checks again. Without it, the framework itself (`load-environment.ts`) refuses `prod`.
+
+**Before the first real prod run:** add `PROD_LOGIN_ADMIN_USERNAME` and `PROD_LOGIN_ADMIN_PASSWORD` in **Settings → CI/CD → Variables**, with the environment scope `prod`, so other runs cannot read them.
+
 ---
 
 ## Problems we saw and their reasons
@@ -721,8 +644,8 @@ A correct syntax means the file is written properly. It does not mean the checks
 
 ### If GitLab asks for a credit card and you have none
 
-- Ask GitLab support to check the account by hand. We did this on 2026-12-31 and are waiting for the answer.
-- Or use your own PC as the runner. It does not use the free minutes, but it works only when the PC and Docker are on. Do this only for a **private** project.
+- Open a ticket with GitLab Support and ask them to check the account by hand. This worked for us: asked on 2026-12-31, and they removed the check by the next morning.
+- Or use your own PC as the runner. It does not use the free minutes, but it works only when the PC and Docker are on. Do this only for a **private** project. The steps are in "Extra: Use my PC as the runner" at the end of this page.
 
 ---
 
@@ -783,3 +706,105 @@ In GitLab, turn on **Pipelines must succeed** in the merge request settings. In 
 - [GitLab identity verification](https://docs.gitlab.com/security/identity_verification/)
 - [GitLab compute minutes](https://docs.gitlab.com/ci/pipelines/compute_minutes/)
 - [GitLab projects](https://docs.gitlab.com/user/project/)
+
+---
+
+## Extra: Use my PC as the runner (Docker)
+
+**Not needed now.** We used this on 2026-12-31, before GitLab verified the account. Keep it as a guide, in case we need our own runner again.
+
+The runner works inside Docker, so nothing is installed in Windows itself.
+
+**Safety:** only for a **private** project. Never write the runner token (`glrt-...`) in a file, a chat or a screenshot.
+
+### 1. Create the runner on GitLab
+
+Project → **Settings → CI/CD → Runners → New project runner** (or **Create project runner**).
+
+| Option | Value |
+|---|---|
+| Tags | Empty |
+| Run untagged jobs | Ticked (our jobs have no tag) |
+| Runner description | `my-pc` |
+| Protected | **Not** ticked, or it ignores our working branch |
+| Lock to current projects | Ticked |
+
+Click **Create runner** and keep the page open, because the token shows for a short time only.
+
+### 2. Connect the PC (one time only)
+
+Open Docker Desktop and wait until it is running. In VS Code, open **Terminal → New Terminal** and run:
+
+```powershell
+docker run --rm -it -v gitlab-runner-config:/etc/gitlab-runner gitlab/gitlab-runner:latest register --url https://gitlab.com --executor docker --docker-image node:24 --name my-pc
+```
+
+Paste the token when it asks for it. Press **Enter** for every other question.
+
+| Part | Meaning |
+|---|---|
+| `docker run` | Start a box |
+| `--rm` | Delete this box when the command ends |
+| `-it` | Let me type the answers |
+| `-v gitlab-runner-config:/etc/gitlab-runner` | Save the settings and token in a Docker volume, so they stay |
+| `gitlab/gitlab-runner:latest` | The image with the runner program |
+| `register` | Connect this PC to GitLab |
+| `--url` | Which GitLab |
+| `--executor docker` | Run every job in its own Docker box |
+| `--docker-image node:24` | The box to use when a job has no `image` line |
+| `--name my-pc` | The name of the runner |
+
+### 3. Start the runner
+
+```powershell
+docker run -d --name gitlab-runner --restart unless-stopped -v /var/run/docker.sock:/var/run/docker.sock -v gitlab-runner-config:/etc/gitlab-runner gitlab/gitlab-runner:latest
+```
+
+`-d` keeps it working in the background. `docker.sock` lets the runner create a box for each job.
+
+### 4. Check it
+
+- In **Settings → CI/CD → Runners**, `my-pc` must be green (online).
+- In the **Instance** tab, turn **off** "Turn on instance runners for this project". Then every job goes to `my-pc`, not to GitLab's blocked machines.
+
+### Daily use
+
+| I want to | Command |
+|---|---|
+| Stop the runner | `docker stop gitlab-runner` |
+| Start it again | `docker start gitlab-runner` |
+| See if it is running | `docker ps --filter name=gitlab-runner` |
+| See its log | `docker logs gitlab-runner` |
+
+It works only when the PC and Docker Desktop are on.
+
+**Do I need Docker all the time?** Only while a pipeline runs. The Docker Desktop window can be closed, but the engine must be running. If it is off, the job stays **Pending** and waits. The runner starts by itself when Docker starts.
+
+**Result (2026-12-31):** the first pipeline passed on `my-pc`. GitLab did not ask for verification, because the job did not use its machines.
+
+### Uninstall: when GitLab has verified the account
+
+1. On GitLab, open **Settings → CI/CD → Runners** and turn the instance runners **on** again.
+2. On the PC, stop and delete the runner box:
+
+```powershell
+docker rm -f gitlab-runner
+```
+
+3. Start a pipeline on GitLab. It must now run on GitLab's machine. If it does not, start again from "Start the runner" above.
+4. On GitLab, remove the `my-pc` runner. Its token then stops working.
+5. On the PC, delete the saved settings and token:
+
+```powershell
+docker volume rm gitlab-runner-config
+```
+
+6. Delete the runner image to free disk space:
+
+```powershell
+docker rmi gitlab/gitlab-runner:latest
+```
+
+`.gitlab-ci.yml` does **not** change. Docker Desktop stays, because the project also uses it for local test runs.
+
+To only take a break, do not uninstall. Use `docker stop gitlab-runner`.

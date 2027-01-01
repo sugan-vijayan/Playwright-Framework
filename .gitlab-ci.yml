@@ -7,7 +7,7 @@ spec:
     test_env:
       description: "Environment to test"
       default: "qaGe2"
-      options: ["qaGe1", "qaGe2", "staging"]  # prod is left out on purpose for now
+      options: ["qaGe1", "qaGe2", "staging", "prod"]  # prod also needs confirm_prod
     test_tag:
       description: "Which tests to run"
       default: "@smoke"
@@ -15,21 +15,29 @@ spec:
     story_key:
       description: "Jira story key for the Xray upload, for example <STORY_KEY> (optional)"
       default: ""
+    confirm_prod:
+      description: "Production only - type yes to confirm an approved prod run"
+      default: ""
 ---
 
 # The choice made at the start. A merge request replaces test_env with its label (see below).
 variables:
   test_env: "$[[ inputs.test_env ]]"
   test_tag: "$[[ inputs.test_tag ]]"
+  confirm_prod: "$[[ inputs.confirm_prod ]]"
 
 # When a pipeline may start:
-#   by hand        Build > Pipelines > New pipeline
+#   by hand        Build > Pipelines > New pipeline (prod also needs confirm_prod = yes)
 #   nightly        the time is set in Build > Pipeline schedules
 #   merge request  to main, with exactly one label: env:qaGe1, env:qaGe2 or env:staging.
 #                  Optional label tag:all, tag:@smoke, tag:@regression or tag:@sanity (default @smoke).
 #                  With wrong labels test_env is "none": resolve-env fails and no test runs.
 workflow:
   rules:
+    # prod without the confirmation, or not started by hand: no test runs
+    - if: $test_env == "prod" && ($CI_PIPELINE_SOURCE != "web" || $confirm_prod != "yes")
+      variables:
+        test_env: "none"
     - if: $CI_PIPELINE_SOURCE == "web"
     - if: $CI_PIPELINE_SOURCE == "schedule"
     # more than one env:* label
@@ -84,6 +92,8 @@ resolve-env:
         fi
         test_tag="$(echo "$labels" | grep -E '^tag:(all|@smoke|@regression|@sanity)$' | head -n1 | sed 's/^tag://' || true)"
         test_tag="${test_tag:-@smoke}"
+      elif [ "$test_env" = "none" ]; then
+        echo "ERROR: production run blocked. Prod runs only from New pipeline with confirm_prod set to yes."; exit 1
       fi
       echo "Testing environment: $test_env (tag: $test_tag)"
       echo "test_tag=$test_tag" > resolved.env
@@ -126,6 +136,10 @@ playwright-tests:
       grep_arg=""
       if [ "$test_tag" != "all" ]; then
         grep_arg="--grep=$test_tag"
+      fi
+      # prod only gets this far when it was started by hand and confirmed
+      if [ "$test_env" = "prod" ] && [ "$CI_PIPELINE_SOURCE" = "web" ] && [ "$confirm_prod" = "yes" ]; then
+        export ALLOW_PROD=yes
       fi
       npm run "env:$test_env" -- --shard="$CI_NODE_INDEX/$CI_NODE_TOTAL" --reporter=./Utlity-Helpers/redact-secrets-reporter.ts,list,blob $grep_arg
   # Saves the result of this job, so send-email knows when a job broke before its tests ran.
